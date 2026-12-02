@@ -1011,7 +1011,8 @@ This is an automated notification. Please do not reply to this email.
       requested_for: requestedById !== currentUserId ? requestedById : null
     }, 'Request created successfully');
 
-
+  })
+);
     
 /**
  * PUT /consumables/requests/:id/approve
