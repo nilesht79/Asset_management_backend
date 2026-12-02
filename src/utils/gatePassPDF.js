@@ -47,7 +47,8 @@ class GatePassPDF {
         new_assignment: 'New Assignment',
         temporary_handover: 'Temporary Handover',
         permanent_transfer: 'Permanent Transfer',
-        repair_return: 'Repair and Working done Successfully'
+        // repair_return: 'Repair and Working done Successfully'
+        repair_return: 'Repair and Working done'
       }
     }
   };
@@ -1636,33 +1637,87 @@ if (isActualTableRow) {
       .text('Signature: _____________', margin + 10, y + 50, { lineBreak: false });
 
     // Receiver / Handover To
-    const recX = margin + boxWidth + 15;
-    doc.rect(recX, y, boxWidth, boxHeight)
-      .stroke(this.colors.border);
+    // const recX = margin + boxWidth + 15;
+    // doc.rect(recX, y, boxWidth, boxHeight)
+    //   .stroke(this.colors.border);
 
-    doc.font('Helvetica-Bold')
-      .fontSize(7)
-      .fillColor(this.colors.gray)
-      .text(gatePass.gate_pass_type === 'end_user' ? 'Received By' : 'Handover To', recX + 10, y + 8, { lineBreak: false });
+    // doc.font('Helvetica-Bold')
+    //   .fontSize(7)
+    //   .fillColor(this.colors.gray)
+    //   .text(gatePass.gate_pass_type === 'end_user' ? 'Received By' : 'Handover To', recX + 10, y + 8, { lineBreak: false });
 
-    doc.font('Helvetica')
-      .fontSize(9)
-      .fillColor(this.colors.black)
-      .text('_______________', recX + 10, y + 22, { lineBreak: false });
+    // doc.font('Helvetica')
+    //   .fontSize(9)
+    //   .fillColor(this.colors.black)
+    //   .text('_______________', recX + 10, y + 22, { lineBreak: false });
 
-    doc.fontSize(7)
-      .fillColor(this.colors.gray)
-      .text('Signature: _____________', recX + 10, y + 50, { lineBreak: false });
+    // doc.fontSize(7)
+    //   .fillColor(this.colors.gray)
+    //   .text('Signature: _____________', recX + 10, y + 50, { lineBreak: false });
 
-    // Security
-    const secX = margin + (boxWidth + 15) * 2;
-    doc.rect(secX, y, boxWidth, boxHeight)
-      .stroke(this.colors.border);
+    // // Security
+    // const secX = margin + (boxWidth + 15) * 2;
+    // doc.rect(secX, y, boxWidth, boxHeight)
+    //   .stroke(this.colors.border);
 
-    doc.font('Helvetica-Bold')
-      .fontSize(7)
-      .fillColor(this.colors.gray)
-      .text('Issued By', secX + 10, y + 8, { lineBreak: false });
+    // doc.font('Helvetica-Bold')
+    //   .fontSize(7)
+    //   .fillColor(this.colors.gray)
+    //   .text('Issued By', secX + 10, y + 8, { lineBreak: false });
+
+    // Receiver / Handover To
+const recX = margin + boxWidth + 15;
+
+doc.rect(recX, y, boxWidth, boxHeight)
+  .stroke(this.colors.border);
+
+doc.font('Helvetica-Bold')
+  .fontSize(7)
+  .fillColor(this.colors.gray)
+  .text(
+    gatePass.gate_pass_type === 'end_user'
+      ? 'Issued By'
+      : 'Handover To',
+    recX + 10,
+    y + 8,
+    { lineBreak: false }
+  );
+
+doc.font('Helvetica')
+  .fontSize(9)
+  .fillColor(this.colors.black)
+  .text('_______________', recX + 10, y + 22, { lineBreak: false });
+
+doc.fontSize(7)
+  .fillColor(this.colors.gray)
+  .text('Signature: _____________', recX + 10, y + 50, { lineBreak: false });
+
+// Security / Received By
+const secX = margin + (boxWidth + 15) * 2;
+
+doc.rect(secX, y, boxWidth, boxHeight)
+  .stroke(this.colors.border);
+
+doc.font('Helvetica-Bold')
+  .fontSize(7)
+  .fillColor(this.colors.gray)
+  .text(
+    gatePass.gate_pass_type === 'end_user'
+      ? 'Received By'
+      : 'Issued By',
+    secX + 10,
+    y + 8,
+    { lineBreak: false }
+  );
+
+doc.font('Helvetica')
+  .fontSize(9)
+  .fillColor(this.colors.black)
+  .text('_______________', secX + 10, y + 22, { lineBreak: false });
+
+doc.fontSize(7)
+  .fillColor(this.colors.gray)
+  .text('Signature: _____________', secX + 10, y + 50, { lineBreak: false });
 
     doc.font('Helvetica')
       .fontSize(9)
