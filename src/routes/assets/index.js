@@ -3931,14 +3931,7 @@ for (const field of activityFields) {
         referencesRequest.input('assignedTo', sql.UniqueIdentifier, assigned_to);
       }
 
-      if (user_info !== undefined) {
-        updateFields.push('user_info = @userInfo');
-        updateRequest.input(
-          'userInfo',
-          sql.NVarChar(20),
-          user_info || null
-        );
-      }
+     
 
       referencesQuery += checks.join(', ');
 
@@ -3985,6 +3978,7 @@ for (const field of activityFields) {
           ip_address ? ip_address.trim() : null
         );
       }
+
 
       if (hostname !== undefined) {
         updateFields.push('hostname = @hostname');
