@@ -3579,7 +3579,7 @@ router.post('/',
         SELECT
           a.id, a.asset_tag, a.serial_number, a.status, a.condition_status, a.importance, a.purchase_date, a.warranty_end_date,
           a.purchase_cost, a.vendor_id, a.invoice_number, a.notes, a.asset_type, a.parent_asset_id, a.installation_date,
-          a.installation_notes, a.created_at, a.updated_at,
+          a.installation_notes, a.user_info, a.created_at, a.updated_at,
           p.name as product_name, p.model as product_model,
           l.name as location_name,
           u.first_name + ' ' + u.last_name as assigned_user_name, u.email as assigned_user_email,
