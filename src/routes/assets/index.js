@@ -4011,6 +4011,15 @@ for (const field of activityFields) {
         updateFields.push('department_id = @departmentId');
         updateRequest.input('departmentId', sql.UniqueIdentifier, department_id);
       }
+
+    if (user_info !== undefined) {
+  updateFields.push('user_info = @userInfo');
+  updateRequest.input(
+    'userInfo',
+    sql.NVarChar(20),
+    user_info || null
+  );
+}
     
 
     if (status !== undefined) {
