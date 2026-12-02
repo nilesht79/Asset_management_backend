@@ -447,7 +447,8 @@ router.get('/',
       warranty_expiring,
       board_id,
       serial_number,
-      employee_code
+      employee_code,
+        user_info // NEW
     } = req.query;
 
     const pool = await connectDB();
@@ -918,6 +919,16 @@ if (employeeCodes.length) {
 
   whereClause += ` AND (${employeeConditions.join(' OR ')})`;
 }
+
+    // User Info - Multi Select
+whereClause = addMultiSelectFilter(
+  whereClause,
+  params,
+  'a.user_info',
+  'userInfo',
+  user_info,
+  sql.NVarChar(20)
+);
 
     // Get total count
     const countRequest = pool.request();
@@ -1606,7 +1617,8 @@ router.get('/export',
   warranty_expiring,
   board_id,
   serial_number,
-  employee_code
+  employee_code,
+      user_info
 } = req.query;
 
     const pool = await connectDB();
@@ -1774,6 +1786,16 @@ whereClause = addMultiSelectFilter(
   oem_id, sql.UniqueIdentifier
 );
 
+    // User Info - Multi Select
+whereClause = addMultiSelectFilter(
+  whereClause,
+  params,
+  'a.user_info',
+  'userInfo',
+  user_info,
+  sql.NVarChar(20)
+);
+
     // if (warranty_expiring === 'true') {
     //   whereClause += ' AND a.warranty_end_date IS NOT NULL AND a.warranty_end_date <= DATEADD(day, 30, GETUTCDATE())';
     // } else if (warranty_expiring === 'false') {
@@ -1879,7 +1901,7 @@ if (employeeCodes.length) {
 let exportQuery = `
 SELECT
   a.id, a.asset_tag, a.tag_no, a.serial_number, a.ip_address,
-a.hostname, a.status, a.condition_status,
+a.hostname, a.status, a.condition_status, a.user_info,
   a.purchase_date, a.warranty_end_date, a.purchase_cost, a.notes, a.created_at, a.updated_at,
   a.asset_type, a.parent_asset_id, a.installation_date, a.removal_date, a.installation_notes,
   p.name as product_name, p.model as product_model,
@@ -1919,7 +1941,7 @@ params.forEach(p => {
 
     const result = await dataRequest.query(`
       SELECT
-        a.id, a.asset_tag, a.tag_no, a.serial_number, a.ip_address, a.hostname,a.status, a.condition_status,
+        a.id, a.asset_tag, a.tag_no, a.serial_number, a.ip_address, a.hostname,a.status, a.user_info, a.condition_status,
         a.purchase_date, a.warranty_end_date, a.purchase_cost, a.notes, a.created_at, a.updated_at,
         a.asset_type, a.parent_asset_id, a.installation_date, a.removal_date, a.installation_notes,
         p.name as product_name, p.model as product_model,
@@ -1988,6 +2010,7 @@ LEFT JOIN locations l
         'Room No./Address': asset.location_address || '',
         'Assigned User': asset.assigned_user_name || '',
         'Employee ID': asset.employee_id || '',
+        'User Info': asset.user_info || '', // NEW
         'User Email': asset.assigned_user_email || '',
         'Status': asset.status,
         'Condition': asset.condition_status,
