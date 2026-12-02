@@ -1010,7 +1010,7 @@ a.hostname, a.status, a.condition_status, a.importance, a.purchase_date,
   a.purchase_cost, a.vendor_id as asset_vendor_id, a.invoice_number, a.notes, a.created_at, a.updated_at, a.created_by, a.updated_by,
   a.eol_date, a.eos_date,
   a.product_id, a.assigned_to,
-  a.asset_type, a.parent_asset_id, a.installation_date, a.removal_date,
+  a.asset_type, a.parent_asset_id, a.installation_date, a.removal_date, a.user_info,
   p.name as product_name, p.model as product_model,
   c.id as category_id, c.name as category_name,
   pt.id as product_type_id, pt.name as product_type_name,
@@ -1093,7 +1093,7 @@ a.hostname, a.condition_status, a.importance, a.purchase_date,
         a.purchase_cost, a.vendor_id as asset_vendor_id, a.invoice_number, a.notes, a.created_at, a.updated_at,
         a.eol_date, a.eos_date,
         a.product_id, a.assigned_to,
-        a.asset_type, a.parent_asset_id, a.installation_date, a.removal_date,
+        a.asset_type, a.parent_asset_id, a.installation_date, a.removal_date, a.user_info,
         p.name as product_name, p.model as product_model,
         c.id as category_id, c.name as category_name,
         pt.id as product_type_id, pt.name as product_type_name,
@@ -3279,6 +3279,7 @@ router.post('/',
       serial_number,
       product_id,
       assigned_to,
+      user_info,
       ip_address,
       hostname,
       status = 'available',
@@ -3537,6 +3538,7 @@ router.post('/',
       .input('hostname', sql.VarChar(255), hostname || null) 
       .input('productId', sql.UniqueIdentifier, product_id)
       .input('assignedTo', sql.UniqueIdentifier, assigned_to)
+      .input('userInfo', sql.NVarChar(20), user_info || null)
       .input('status', sql.VarChar(20), finalStatus)
       .input('conditionStatus', sql.VarChar(20), condition_status)
       .input('importance', sql.VarChar(20), importance)
@@ -3560,14 +3562,14 @@ router.post('/',
       
       .query(`
         INSERT INTO assets (
-          id, asset_tag, tag_no, serial_number, product_id, assigned_to, ip_address, hostname, status, condition_status, importance,
+          id, asset_tag, tag_no, serial_number, product_id, assigned_to, user_info, ip_address, hostname, status, condition_status, importance,
           purchase_date, warranty_end_date, warranty_start_date, eol_date, eos_date,
           purchase_cost, vendor_id, invoice_number, notes, is_active,
           asset_type, parent_asset_id, installation_date, installation_notes, installed_by,
           created_at, updated_at, created_by, location_id, department_id, activity_history
         )
         VALUES (
-          @id, @assetTag, @tagNo, @serialNumber, @productId, @assignedTo, @ipAddress, @hostname, @status, @conditionStatus, @importance,
+          @id, @assetTag, @tagNo, @serialNumber, @productId, @assignedTo, @userInfo, @ipAddress, @hostname, @status, @conditionStatus, @importance,
           @purchaseDate, @warrantyEndDate, @warrantyStartDate, @eolDate, @eosDate,
           @purchaseCost, @vendorId, @invoiceNumber, @notes, @isActive,
           @assetType, @parentAssetId, @installationDate, @installationNotes, @installedBy,
@@ -3747,6 +3749,7 @@ router.put('/:id',
       ip_address,
       hostname,
       assigned_to,
+      user_info,
       status,
       condition_status,
       importance,
@@ -3799,6 +3802,7 @@ const activityFields = [
   'hostname',
   'product_id',
   'assigned_to',
+  'user_info',
   'location_id',
   'department_id',
   'status',
@@ -3925,6 +3929,15 @@ for (const field of activityFields) {
       if (assigned_to) {
         checks.push('(SELECT COUNT(*) FROM USER_MASTER WHERE user_id = @assignedTo AND is_active = 1) as user_exists');
         referencesRequest.input('assignedTo', sql.UniqueIdentifier, assigned_to);
+      }
+
+      if (user_info !== undefined) {
+        updateFields.push('user_info = @userInfo');
+        updateRequest.input(
+          'userInfo',
+          sql.NVarChar(20),
+          user_info || null
+        );
       }
 
       referencesQuery += checks.join(', ');
