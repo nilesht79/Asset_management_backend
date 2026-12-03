@@ -3736,28 +3736,58 @@ router.put('/:id',
       )
     }
 
+    // if (role === 'engineer') {
+    //   const allowedFields = ['department_id']
+    //   const receivedFields = Object.keys(req.body || {})
+
+    //   const invalidFields = receivedFields.filter(
+    //     field => !allowedFields.includes(field)
+    //   )
+
+    //   if (
+    //     invalidFields.length > 0 ||
+    //     !Object.prototype.hasOwnProperty.call(
+    //       req.body,
+    //       'department_id'
+    //     )
+    //   ) {
+    //     return sendError(
+    //       res,
+    //       'Engineers can update only the Department field',
+    //       403
+    //     )
+    //   }
+    // }
+
     if (role === 'engineer') {
-      const allowedFields = ['department_id']
-      const receivedFields = Object.keys(req.body || {})
+  const allowedFields = ['department_id', 'user_info']
+  const receivedFields = Object.keys(req.body || {})
 
-      const invalidFields = receivedFields.filter(
-        field => !allowedFields.includes(field)
-      )
+  const invalidFields = receivedFields.filter(
+    field => !allowedFields.includes(field)
+  )
 
-      if (
-        invalidFields.length > 0 ||
-        !Object.prototype.hasOwnProperty.call(
-          req.body,
-          'department_id'
-        )
-      ) {
-        return sendError(
-          res,
-          'Engineers can update only the Department field',
-          403
-        )
-      }
-    }
+  const hasDepartment = Object.prototype.hasOwnProperty.call(
+    req.body, 'department_id'
+  )
+
+  const hasUserInfo = Object.prototype.hasOwnProperty.call(
+    req.body, 'user_info'
+  )
+
+  // Engineer must update exactly one permitted field
+  if (
+    invalidFields.length > 0 ||
+    (hasDepartment && hasUserInfo) ||
+    (!hasDepartment && !hasUserInfo)
+  ) {
+    return sendError(
+      res,
+      'Engineers can update only Department or User Info, one at a time',
+      403
+    )
+  }
+}
 
     next()
   },
