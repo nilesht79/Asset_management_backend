@@ -3759,7 +3759,7 @@ router.put('/:id',
     //   }
     // }
 
-    if (role === 'engineer') {
+  if (role === 'engineer') {
   const allowedFields = ['department_id', 'user_info']
   const receivedFields = Object.keys(req.body || {})
 
@@ -3775,7 +3775,6 @@ router.put('/:id',
     req.body, 'user_info'
   )
 
-  // Engineer must update exactly one permitted field
   if (
     invalidFields.length > 0 ||
     (hasDepartment && hasUserInfo) ||
