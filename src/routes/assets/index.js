@@ -2352,6 +2352,199 @@ router.post('/legacy-validate',
   })
 );
 
+// // POST /assets/legacy-import - Execute legacy asset import
+// router.post('/legacy-import',
+//   requireDynamicPermission(),
+//   asyncHandler(async (req, res) => {
+//     const { assets } = req.body;
+
+//     if (!assets || !Array.isArray(assets) || assets.length === 0) {
+//       return sendError(res, 'No assets provided for import', 400);
+//     }
+
+//     const pool = await connectDB();
+//     const results = {
+//       successful: [],
+//       failed: []
+//     };
+
+//     // Process in batches of 100
+//     const batchSize = 100;
+//     for (let i = 0; i < assets.length; i += batchSize) {
+//       const batch = assets.slice(i, i + batchSize);
+
+//       for (const asset of batch) {
+//         try {
+//           // Extract component hierarchy fields
+//           const asset_type = asset.asset_type || 'standalone';
+//           const parent_serial_number = asset.parent_serial_number; // CHANGED: from parent_asset_tag
+//           const installation_notes = asset.installation_notes;
+
+//           // Resolve parent_serial_number to parent_asset_id if provided
+//           let parentAssetId = null;
+//           if (parent_serial_number) {
+//             const parentResult = await pool.request()
+//               .input('serialNumber', sql.VarChar(100), parent_serial_number)
+//               .query('SELECT id, asset_type FROM assets WHERE serial_number = @serialNumber AND is_active = 1');
+
+//             if (parentResult.recordset.length === 0) {
+//               throw new Error(`Parent asset not found with serial number: ${parent_serial_number}`);
+//             }
+
+//             const parentAsset = parentResult.recordset[0];
+//             if (parentAsset.asset_type === 'component') {
+//               throw new Error('Cannot install component into another component');
+//             }
+
+//             parentAssetId = parentAsset.id;
+//           }
+
+//           const assetId = uuidv4();
+
+//           // Validate component installation if it's a component
+//           if (asset_type === 'component' && parentAssetId) {
+//             const validationResult = await pool.request()
+//               .input('component_id', sql.UniqueIdentifier, assetId)
+//               .input('parent_id', sql.UniqueIdentifier, parentAssetId)
+//               .output('is_valid', sql.Bit)
+//               .output('error_message', sql.VarChar(500))
+//               .execute('sp_validate_component_installation');
+
+//             if (!validationResult.output.is_valid) {
+//               throw new Error(validationResult.output.error_message);
+//             }
+//           }
+
+//           // Get product name for asset_tag generation
+//           const productResult = await pool.request()
+//             .input('productId', sql.UniqueIdentifier, asset.product_id)
+//             .query('SELECT name FROM products WHERE id = @productId');
+
+//           if (productResult.recordset.length === 0) {
+//             throw new Error('Product not found');
+//           }
+
+//           const productName = productResult.recordset[0].name;
+
+//           // Auto-generate asset_tag from product name
+//           const assetTag = await generateUniqueAssetTag(productName, asset.product_id);
+
+//           // Get location from assigned user if available
+//           let userLocationId = null;
+//           if (asset.assigned_to) {
+//             const userResult = await pool.request()
+//               .input('userId', sql.UniqueIdentifier, asset.assigned_to)
+//               .query('SELECT location_id FROM USER_MASTER WHERE user_id = @userId');
+//             if (userResult.recordset.length > 0) {
+//               userLocationId = userResult.recordset[0].location_id;
+//             }
+//           }
+
+//           // Generate unique tag_no
+//           const tagNo = await generateUniqueTagNo(assetTag, userLocationId);
+
+//           // Determine final status for components
+//           // Components with parent = 'in_use', spare components without parent = respect user selection
+//           // const finalStatus = (asset_type === 'component' && asset.parent_asset_id) ? 'in_use' : asset.status;
+//           const finalStatus = (asset_type === 'component' && parentAssetId) ? 'in_use' : asset.status;
+
+//           await pool.request()
+//             .input('id', sql.UniqueIdentifier, assetId)
+//             .input('assetTag', sql.VarChar(50), assetTag)
+//             .input('tagNo', sql.VarChar(100), tagNo)
+//             .input('serialNumber', sql.VarChar(100), asset.serial_number)
+//             .input('ipAddress', sql.VarChar(45), asset.ip_address || null)
+//             .input('hostname', sql.VarChar(255), asset.hostname || null)
+//             .input('productId', sql.UniqueIdentifier, asset.product_id || null)
+//             .input('assignedTo', sql.UniqueIdentifier, asset.assigned_to || null)
+//             .input('status', sql.VarChar(20), finalStatus)
+//             .input('conditionStatus', sql.VarChar(20), asset.condition_status)
+//             .input('importance', sql.VarChar(20), asset.importance || 'medium')
+//             .input('purchaseDate', sql.Date, asset.purchase_date)
+//             .input('purchaseCost', sql.Decimal(10, 2), asset.purchase_cost)
+//             .input('warrantyStartDate', sql.Date, asset.warranty_start_date || null)
+//             .input('warrantyEndDate', sql.Date, asset.warranty_end_date)
+//             .input('eolDate', sql.Date, asset.eol_date || null)
+//             .input('eosDate', sql.Date, asset.eos_date || null)
+//             .input('notes', sql.NVarChar(sql.MAX), asset.notes)
+//             .input('assetType', sql.VarChar(20), asset_type)
+//             .input('parentAssetId', sql.UniqueIdentifier, parentAssetId || null)
+//             .input('installationDate', sql.DateTime, asset_type === 'component' ? new Date() : null)
+//             .input('installationNotes', sql.Text, installation_notes)
+//             .input('vendorId', sql.UniqueIdentifier, asset.vendor_id || null)
+//             .input('invoiceNumber', sql.VarChar(100), asset.invoice_number || null)
+//             // .input('locationId', sql.UniqueIdentifier, userLocationId || null)
+//             // .input('departmentId', sql.UniqueIdentifier, asset.department_id || null)
+//             .input('locationId', sql.UniqueIdentifier, null)
+//             .input('departmentId', sql.UniqueIdentifier, null)
+//             .input('isStandbyAsset', sql.Bit, asset.is_standby_asset ? 1 : 0)
+//             .input('standbyAvailable', sql.Bit, asset.standby_available ? 1 : 0)
+//             .query(`
+//               INSERT INTO assets (
+//                 id, asset_tag, tag_no, serial_number, ip_address, hostname, product_id, assigned_to,
+//                 status, condition_status, importance, purchase_date, purchase_cost,
+//                 warranty_start_date, warranty_end_date, eol_date, eos_date,
+//                 notes, is_active,
+//                 asset_type, parent_asset_id, installation_date, installation_notes,
+//                 vendor_id, invoice_number, is_standby_asset, standby_available,
+//                 created_at, updated_at, location_id, department_id
+//               ) VALUES (
+//                 @id, @assetTag, @tagNo, @serialNumber, @productId, @assignedTo, @ipAddress, @hostname,
+//                 @status, @conditionStatus, @importance, @purchaseDate, @purchaseCost,
+//                 @warrantyStartDate, @warrantyEndDate, @eolDate, @eosDate,
+//                 @notes, 1,
+//                 @assetType, @parentAssetId, @installationDate, @installationNotes,
+//                 @vendorId, @invoiceNumber, @isStandbyAsset, @standbyAvailable,
+//                 GETUTCDATE(), GETUTCDATE(),  @locationId, @departmentId
+//               )
+//             `);
+
+//           // Install additional software (from Additional Software sheet)
+//           if (asset.additional_software && asset.additional_software.length > 0) {
+//             for (const software of asset.additional_software) {
+//               if (software.software_name) {
+//                 const softwareProductId = await findSoftwareProductByName(pool, software.software_name);
+//                 if (softwareProductId) {
+//                   await installSoftware(
+//                     pool,
+//                     assetId,
+//                     softwareProductId,
+//                     software.software_type || 'application',
+//                     software.license_key,
+//                     software.license_type || 'retail',
+//                     software.activation_date,
+//                     software.expiration_date,
+//                     software.notes,
+//                     software.license_id || null
+//                   );
+//                 }
+//               }
+//             }
+//           }
+
+//           results.successful.push({
+//             row: asset.row_number,
+//             serial_number: asset.serial_number
+//           });
+//         } catch (error) {
+//           results.failed.push({
+//             row: asset.row_number,
+//             serial_number: asset.serial_number,
+//             error: error.message
+//           });
+//         }
+//       }
+//     }
+
+//     return sendSuccess(res, {
+//       total: assets.length,
+//       successful: results.successful.length,
+//       failed: results.failed.length,
+//       details: results
+//     }, 'Legacy import completed');
+//   })
+// );
+
 // POST /assets/legacy-import - Execute legacy asset import
 router.post('/legacy-import',
   requireDynamicPermission(),
@@ -2373,8 +2566,14 @@ router.post('/legacy-import',
     for (let i = 0; i < assets.length; i += batchSize) {
       const batch = assets.slice(i, i + batchSize);
 
+      // for (const asset of batch) {
+      //   try {
+
       for (const asset of batch) {
-        try {
+            let transaction = null;
+            let transactionStarted = false;
+          
+            try {
           // Extract component hierarchy fields
           const asset_type = asset.asset_type || 'standalone';
           const parent_serial_number = asset.parent_serial_number; // CHANGED: from parent_asset_tag
@@ -2402,18 +2601,18 @@ router.post('/legacy-import',
           const assetId = uuidv4();
 
           // Validate component installation if it's a component
-          if (asset_type === 'component' && parentAssetId) {
-            const validationResult = await pool.request()
-              .input('component_id', sql.UniqueIdentifier, assetId)
-              .input('parent_id', sql.UniqueIdentifier, parentAssetId)
-              .output('is_valid', sql.Bit)
-              .output('error_message', sql.VarChar(500))
-              .execute('sp_validate_component_installation');
+          // if (asset_type === 'component' && parentAssetId) {
+          //   const validationResult = await pool.request()
+          //     .input('component_id', sql.UniqueIdentifier, assetId)
+          //     .input('parent_id', sql.UniqueIdentifier, parentAssetId)
+          //     .output('is_valid', sql.Bit)
+          //     .output('error_message', sql.VarChar(500))
+          //     .execute('sp_validate_component_installation');
 
-            if (!validationResult.output.is_valid) {
-              throw new Error(validationResult.output.error_message);
-            }
-          }
+          //   if (!validationResult.output.is_valid) {
+          //     throw new Error(validationResult.output.error_message);
+          //   }
+          // }
 
           // Get product name for asset_tag generation
           const productResult = await pool.request()
@@ -2446,9 +2645,19 @@ router.post('/legacy-import',
           // Determine final status for components
           // Components with parent = 'in_use', spare components without parent = respect user selection
           // const finalStatus = (asset_type === 'component' && asset.parent_asset_id) ? 'in_use' : asset.status;
-          const finalStatus = (asset_type === 'component' && parentAssetId) ? 'in_use' : asset.status;
+          // const finalStatus = (asset_type === 'component' && parentAssetId) ? 'in_use' : asset.status;
 
-          await pool.request()
+          // await pool.request()
+
+              const finalStatus = (asset_type === 'component' && parentAssetId)
+                ? 'in_use' : asset.status;
+              
+              // Start transaction before inserting the asset
+              transaction = new sql.Transaction(pool);
+              await transaction.begin();
+              transactionStarted = true;
+              
+              await transaction.request()
             .input('id', sql.UniqueIdentifier, assetId)
             .input('assetTag', sql.VarChar(50), assetTag)
             .input('tagNo', sql.VarChar(100), tagNo)
@@ -2468,18 +2677,36 @@ router.post('/legacy-import',
             .input('eosDate', sql.Date, asset.eos_date || null)
             .input('notes', sql.NVarChar(sql.MAX), asset.notes)
             .input('assetType', sql.VarChar(20), asset_type)
-            .input('parentAssetId', sql.UniqueIdentifier, parentAssetId || null)
-            .input('installationDate', sql.DateTime, asset_type === 'component' ? new Date() : null)
+            .input('parentAssetId', sql.UniqueIdentifier, null)    
+            .input('installationDate', sql.DateTime, null)
             .input('installationNotes', sql.Text, installation_notes)
             .input('vendorId', sql.UniqueIdentifier, asset.vendor_id || null)
             .input('invoiceNumber', sql.VarChar(100), asset.invoice_number || null)
-            // .input('locationId', sql.UniqueIdentifier, userLocationId || null)
-            // .input('departmentId', sql.UniqueIdentifier, asset.department_id || null)
             .input('locationId', sql.UniqueIdentifier, null)
             .input('departmentId', sql.UniqueIdentifier, null)
             .input('isStandbyAsset', sql.Bit, asset.is_standby_asset ? 1 : 0)
             .input('standbyAvailable', sql.Bit, asset.standby_available ? 1 : 0)
-            .query(`
+            // .query(`
+            //   INSERT INTO assets (
+            //     id, asset_tag, tag_no, serial_number, ip_address, hostname, product_id, assigned_to,
+            //     status, condition_status, importance, purchase_date, purchase_cost,
+            //     warranty_start_date, warranty_end_date, eol_date, eos_date,
+            //     notes, is_active,
+            //     asset_type, parent_asset_id, installation_date, installation_notes,
+            //     vendor_id, invoice_number, is_standby_asset, standby_available,
+            //     created_at, updated_at, location_id, department_id
+            //   ) VALUES (
+            //     @id, @assetTag, @tagNo, @serialNumber, @productId, @assignedTo, @ipAddress, @hostname,
+            //     @status, @conditionStatus, @importance, @purchaseDate, @purchaseCost,
+            //     @warrantyStartDate, @warrantyEndDate, @eolDate, @eosDate,
+            //     @notes, 1,
+            //     @assetType, @parentAssetId, @installationDate, @installationNotes,
+            //     @vendorId, @invoiceNumber, @isStandbyAsset, @standbyAvailable,
+            //     GETUTCDATE(), GETUTCDATE(),  @locationId, @departmentId
+            //   )
+            // `);
+
+           .query(`
               INSERT INTO assets (
                 id, asset_tag, tag_no, serial_number, ip_address, hostname, product_id, assigned_to,
                 status, condition_status, importance, purchase_date, purchase_cost,
@@ -2489,15 +2716,79 @@ router.post('/legacy-import',
                 vendor_id, invoice_number, is_standby_asset, standby_available,
                 created_at, updated_at, location_id, department_id
               ) VALUES (
-                @id, @assetTag, @tagNo, @serialNumber, @productId, @assignedTo, @ipAddress, @hostname,
-                @status, @conditionStatus, @importance, @purchaseDate, @purchaseCost,
-                @warrantyStartDate, @warrantyEndDate, @eolDate, @eosDate,
-                @notes, 1,
-                @assetType, @parentAssetId, @installationDate, @installationNotes,
-                @vendorId, @invoiceNumber, @isStandbyAsset, @standbyAvailable,
-                GETUTCDATE(), GETUTCDATE(),  @locationId, @departmentId
-              )
-            `);
+    @id,
+    @assetTag,
+    @tagNo,
+    @serialNumber,
+    @ipAddress,
+    @hostname,
+    @productId,
+    @assignedTo,
+    @status,
+    @conditionStatus,
+    @importance,
+    @purchaseDate,
+    @purchaseCost,
+    @warrantyStartDate,
+    @warrantyEndDate,
+    @eolDate,
+    @eosDate,
+    @notes,
+    1,
+    @assetType,
+    @parentAssetId,
+    @installationDate,
+    @installationNotes,
+    @vendorId,
+    @invoiceNumber,
+    @isStandbyAsset,
+    @standbyAvailable,
+    GETUTCDATE(),
+    GETUTCDATE(),
+    @locationId,
+    @departmentId
+)            `);
+
+
+              // Validate and link component to parent asset
+if (asset_type === 'component' && parentAssetId) {
+
+  // Component now exists in assets table.
+  // Validate installation using existing stored procedure.
+  const validationResult = await transaction.request()
+    .input('component_id', sql.UniqueIdentifier, assetId)
+    .input('parent_id', sql.UniqueIdentifier, parentAssetId)
+    .output('is_valid', sql.Bit)
+    .output('error_message', sql.VarChar(500))
+    .execute('sp_validate_component_installation');
+
+  if (!validationResult.output.is_valid) {
+    throw new Error(
+      validationResult.output.error_message ||
+      'Component installation validation failed'
+    );
+  }
+
+  // Update parent relationship after successful validation
+  await transaction.request()
+    .input('componentId', sql.UniqueIdentifier, assetId)
+    .input('parentAssetId', sql.UniqueIdentifier, parentAssetId)
+    .input('installationNotes', sql.Text, installation_notes || null)
+    .query(`
+      UPDATE assets
+      SET
+        parent_asset_id = @parentAssetId,
+        installation_date = GETUTCDATE(),
+        installation_notes = @installationNotes,
+        status = 'in_use',
+        updated_at = GETUTCDATE()
+      WHERE id = @componentId
+    `);
+}
+
+// Commit transaction after successful insertion and linking
+await transaction.commit();
+transactionStarted = false;
 
           // Install additional software (from Additional Software sheet)
           if (asset.additional_software && asset.additional_software.length > 0) {
@@ -2526,15 +2817,38 @@ router.post('/legacy-import',
             row: asset.row_number,
             serial_number: asset.serial_number
           });
-        } catch (error) {
-          results.failed.push({
-            row: asset.row_number,
-            serial_number: asset.serial_number,
-            error: error.message
-          });
+        // } catch (error) {
+        //   results.failed.push({
+        //     row: asset.row_number,
+        //     serial_number: asset.serial_number,
+        //     error: error.message
+        //   });
+
+              } catch (error) {
+
+  // Roll back asset insertion if validation or linking fails
+  if (transaction && transactionStarted) {
+    try {
+      await transaction.rollback();
+    } catch (rollbackError) {
+      console.error('Legacy import rollback error:', rollbackError);
+    }
+  }
+
+  console.error(
+    `Legacy import failed for serial number ${asset.serial_number}:`,
+    error
+  );
+
+  results.failed.push({
+    row: asset.row_number,
+    serial_number: asset.serial_number,
+    error: error.message
+  });
+}
         }
       }
-    }
+    
 
     return sendSuccess(res, {
       total: assets.length,
