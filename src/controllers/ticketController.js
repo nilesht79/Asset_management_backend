@@ -166,9 +166,12 @@ const ticketData = {
         performanceLog('Ticket inserted into database');
       }
 
-      // Fetch full ticket details with user/guest info
-      const fullTicket = await TicketModel.getTicketById(ticket.ticket_id);
-      performanceLog('Full ticket details fetched');
+      // // Fetch full ticket details with user/guest info
+      // const fullTicket = await TicketModel.getTicketById(ticket.ticket_id);
+      // performanceLog('Full ticket details fetched');
+
+      // // Link assets to ticket if provided (BEFORE SLA initialization)
+      // let linkedAssetIds = [];
 
       // Link assets to ticket if provided (BEFORE SLA initialization)
       let linkedAssetIds = [];
@@ -234,6 +237,68 @@ const ticketData = {
           // Continue with ticket creation even if software asset linking fails
         }
       }
+
+      
+      // ============================================
+      // UPDATE TICKET LOCATION FROM SELECTED ASSET
+      // ============================================
+
+      if (linkedAssetIds.length > 0) {
+        const pool = await connectDB();
+
+        // Get location directly from the selected asset
+        const assetLocationResult = await pool.request()
+          .input(
+            'assetId',
+            sql.UniqueIdentifier,
+            linkedAssetIds[0]
+          )
+          .query(`
+            SELECT location_id
+            FROM assets
+            WHERE id = @assetId
+          `);
+
+        if (assetLocationResult.recordset.length > 0) {
+          const assetLocationId =
+            assetLocationResult.recordset[0].location_id;
+
+          if (assetLocationId) {
+            await pool.request()
+              .input(
+                'ticketId',
+                sql.UniqueIdentifier,
+                ticket.ticket_id
+              )
+              .input(
+                'locationId',
+                sql.UniqueIdentifier,
+                assetLocationId
+              )
+              .query(`
+                UPDATE tickets
+                SET location_id = @locationId,
+                    updated_at = GETUTCDATE()
+                WHERE ticket_id = @ticketId
+              `);
+
+            console.log(
+              'Ticket location updated from selected asset:',
+              assetLocationId
+            );
+          } else {
+            console.log(
+              'Selected asset does not have a location assigned.'
+            );
+          }
+        }
+      }
+
+      // Fetch ticket details AFTER updating its location
+      const fullTicket = await TicketModel.getTicketById(
+        ticket.ticket_id
+      );
+
 
       // Initialize SLA tracking ONLY if assets are linked to the ticket
       // if (linkedAssetIds.length > 0) {
