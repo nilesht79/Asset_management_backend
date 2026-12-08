@@ -1092,8 +1092,6 @@ if (requested_for && canRequestOnBehalf) {
 //   })
 // );
 
-  })
-);
     
 /**
  * PUT /consumables/requests/:id/approve
