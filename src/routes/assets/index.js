@@ -4246,10 +4246,16 @@ if (
     if (assignedUserResult.recordset.length > 0) {
       const assignedUser = assignedUserResult.recordset[0];
 
+      // assignedUserSnapshot = {
+      //   user_name: `${assignedUser.first_name || ''} ${assignedUser.last_name || ''}`.trim(),
+      //   employee_id: assignedUser.employee_id || null
+      // };
+
       assignedUserSnapshot = {
-        user_name: `${assignedUser.first_name || ''} ${assignedUser.last_name || ''}`.trim(),
-        employee_id: assignedUser.employee_id || null
-      };
+  user_id: existingAsset.assigned_to,
+  user_name: `${assignedUser.first_name || ''} ${assignedUser.last_name || ''}`.trim() || 'N/A',
+  employee_id: assignedUser.employee_id || 'N/A'
+};
     }
   }
 
