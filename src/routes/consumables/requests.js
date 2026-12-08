@@ -1005,58 +1005,58 @@ if (requested_for && canRequestOnBehalf) {
 
     // Send notifications in the background.
 // Do not make the delivery API wait for email processing.
-setImmediate(async () => {
-  try {
-    await NotificationModel.createNotification({
-      user_id: reqData.requested_by,
-      ticket_id: null,
-      notification_type: 'consumable_delivered',
-      title: `Consumable Delivered: ${reqData.request_number}`,
-      message: `Your consumable request for ${reqData.quantity_requested} x ${reqData.consumable_name} has been delivered by ${reqData.engineer_name || 'the engineer'}.`,
-      priority: 'low',
-      related_data: {
-        request_id: id,
-        request_number: reqData.request_number,
-        consumable_name: reqData.consumable_name,
-        quantity: reqData.quantity_requested,
-        delivered_by: reqData.engineer_name
-      }
-    });
+// setImmediate(async () => {
+//   try {
+//     await NotificationModel.createNotification({
+//       user_id: reqData.requested_by,
+//       ticket_id: null,
+//       notification_type: 'consumable_delivered',
+//       title: `Consumable Delivered: ${reqData.request_number}`,
+//       message: `Your consumable request for ${reqData.quantity_requested} x ${reqData.consumable_name} has been delivered by ${reqData.engineer_name || 'the engineer'}.`,
+//       priority: 'low',
+//       related_data: {
+//         request_id: id,
+//         request_number: reqData.request_number,
+//         consumable_name: reqData.consumable_name,
+//         quantity: reqData.quantity_requested,
+//         delivered_by: reqData.engineer_name
+//       }
+//     });
 
-    if (reqData.requester_email) {
-      const emailSubject =
-        `Consumable Delivered: ${reqData.request_number}`;
+//     if (reqData.requester_email) {
+//       const emailSubject =
+//         `Consumable Delivered: ${reqData.request_number}`;
 
-      const emailBody = `
-Hello ${reqData.requester_name},
+//       const emailBody = `
+// Hello ${reqData.requester_name},
 
-Your consumable request has been delivered!
+// Your consumable request has been delivered!
 
-Delivery Details:
-- Request Number: ${reqData.request_number}
-- Consumable: ${reqData.consumable_name}
-- Quantity: ${reqData.quantity_requested}
-- Delivered By: ${reqData.engineer_name || 'Engineer'}
-${delivery_notes ? `- Notes: ${delivery_notes}` : ''}
+// Delivery Details:
+// - Request Number: ${reqData.request_number}
+// - Consumable: ${reqData.consumable_name}
+// - Quantity: ${reqData.quantity_requested}
+// - Delivered By: ${reqData.engineer_name || 'Engineer'}
+// ${delivery_notes ? `- Notes: ${delivery_notes}` : ''}
 
-If you have any issues with the delivery, please create a new ticket.
+// If you have any issues with the delivery, please create a new ticket.
 
-This is an automated notification. Please do not reply to this email.
-      `;
+// This is an automated notification. Please do not reply to this email.
+//       `;
 
-      await emailService.sendEmail(
-        reqData.requester_email,
-        emailSubject,
-        emailBody.trim()
-      );
-    }
-  } catch (notificationError) {
-    console.error(
-      'Background delivery notification failed:',
-      notificationError
-    );
-  }
-});
+//       await emailService.sendEmail(
+//         reqData.requester_email,
+//         emailSubject,
+//         emailBody.trim()
+//       );
+//     }
+//   } catch (notificationError) {
+//     console.error(
+//       'Background delivery notification failed:',
+//       notificationError
+//     );
+//   }
+// });
 
 // Return success immediately after the database update
 // return sendSuccess(
@@ -1073,15 +1073,24 @@ This is an automated notification. Please do not reply to this email.
     //   requested_for: requestedById !== currentUserId ? requestedById : null
     // }, 'Request created successfully');
 
-    return sendCreated(res, {
-  id: newId,
-  request_number: requestNumber,
-  consumable_name: consumable.recordset[0].name,
-  requested_for: requestedById !== currentUserId ? requestedById : null
-}, 'Request created successfully');
-
+        return sendCreated(res, {
+      id: newId,
+      request_number: requestNumber,
+      consumable_name: consumable.recordset[0].name,
+      requested_for: requestedById !== currentUserId ? requestedById : null
+    }, 'Request created successfully');
   })
 );
+
+//     return sendCreated(res, {
+//   id: newId,
+//   request_number: requestNumber,
+//   consumable_name: consumable.recordset[0].name,
+//   requested_for: requestedById !== currentUserId ? requestedById : null
+// }, 'Request created successfully');
+
+//   })
+// );
 
   })
 );
@@ -1841,28 +1850,74 @@ router.put('/:id/deliver',
       `);
 
     // Send notification to requester
-    try {
-      // In-app notification
-      await NotificationModel.createNotification({
-        user_id: reqData.requested_by,
-        ticket_id: null,
-        notification_type: 'consumable_delivered',
-        title: `Consumable Delivered: ${reqData.request_number}`,
-        message: `Your consumable request for ${reqData.quantity_requested} x ${reqData.consumable_name} has been delivered by ${reqData.engineer_name || 'the engineer'}.`,
-        priority: 'low',
-        related_data: {
-          request_id: id,
-          request_number: reqData.request_number,
-          consumable_name: reqData.consumable_name,
-          quantity: reqData.quantity_requested,
-          delivered_by: reqData.engineer_name
-        }
-      });
+//     try {
+//       // In-app notification
+//       await NotificationModel.createNotification({
+//         user_id: reqData.requested_by,
+//         ticket_id: null,
+//         notification_type: 'consumable_delivered',
+//         title: `Consumable Delivered: ${reqData.request_number}`,
+//         message: `Your consumable request for ${reqData.quantity_requested} x ${reqData.consumable_name} has been delivered by ${reqData.engineer_name || 'the engineer'}.`,
+//         priority: 'low',
+//         related_data: {
+//           request_id: id,
+//           request_number: reqData.request_number,
+//           consumable_name: reqData.consumable_name,
+//           quantity: reqData.quantity_requested,
+//           delivered_by: reqData.engineer_name
+//         }
+//       });
 
-      // Email notification
-      if (reqData.requester_email) {
-        const emailSubject = `Consumable Delivered: ${reqData.request_number}`;
-        const emailBody = `
+//       // Email notification
+//       if (reqData.requester_email) {
+//         const emailSubject = `Consumable Delivered: ${reqData.request_number}`;
+//         const emailBody = `
+// Hello ${reqData.requester_name},
+
+// Your consumable request has been delivered!
+
+// Delivery Details:
+// - Request Number: ${reqData.request_number}
+// - Consumable: ${reqData.consumable_name}
+// - Quantity: ${reqData.quantity_requested}
+// - Delivered By: ${reqData.engineer_name || 'Engineer'}
+// ${delivery_notes ? `- Notes: ${delivery_notes}` : ''}
+
+// If you have any issues with the delivery, please create a new ticket.
+
+// This is an automated notification. Please do not reply to this email.
+//         `;
+//         await emailService.sendEmail(reqData.requester_email, emailSubject, emailBody.trim());
+//       }
+//     } catch (notificationError) {
+//       console.error('Failed to send delivery notification:', notificationError.message);
+//     }
+
+        // Send notifications in the background.
+    // Do not make the delivery API wait for email processing.
+    setImmediate(async () => {
+      try {
+        await NotificationModel.createNotification({
+          user_id: reqData.requested_by,
+          ticket_id: null,
+          notification_type: 'consumable_delivered',
+          title: `Consumable Delivered: ${reqData.request_number}`,
+          message: `Your consumable request for ${reqData.quantity_requested} x ${reqData.consumable_name} has been delivered by ${reqData.engineer_name || 'the engineer'}.`,
+          priority: 'low',
+          related_data: {
+            request_id: id,
+            request_number: reqData.request_number,
+            consumable_name: reqData.consumable_name,
+            quantity: reqData.quantity_requested,
+            delivered_by: reqData.engineer_name
+          }
+        });
+
+        if (reqData.requester_email) {
+          const emailSubject =
+            `Consumable Delivered: ${reqData.request_number}`;
+
+          const emailBody = `
 Hello ${reqData.requester_name},
 
 Your consumable request has been delivered!
@@ -1877,16 +1932,34 @@ ${delivery_notes ? `- Notes: ${delivery_notes}` : ''}
 If you have any issues with the delivery, please create a new ticket.
 
 This is an automated notification. Please do not reply to this email.
-        `;
-        await emailService.sendEmail(reqData.requester_email, emailSubject, emailBody.trim());
-      }
-    } catch (notificationError) {
-      console.error('Failed to send delivery notification:', notificationError.message);
-    }
+          `;
 
-    sendSuccess(res, { request_number: reqData.request_number }, 'Delivery confirmed successfully');
+          await emailService.sendEmail(
+            reqData.requester_email,
+            emailSubject,
+            emailBody.trim()
+          );
+        }
+      } catch (notificationError) {
+        console.error(
+          '[CONSUMABLE DELIVERY] Notification failed:',
+          notificationError
+        );
+      }
+    });
+
+    // Return success immediately after database update
+    return sendSuccess(
+      res,
+      { request_number: reqData.request_number },
+      'Delivery confirmed successfully'
+    );
   })
 );
+
+//     sendSuccess(res, { request_number: reqData.request_number }, 'Delivery confirmed successfully');
+//   })
+// );
 
 /**
  * PUT /consumables/requests/:id/cancel
