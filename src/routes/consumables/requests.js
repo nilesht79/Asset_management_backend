@@ -906,102 +906,164 @@ if (requested_for && canRequestOnBehalf) {
     // Send notifications in the background.
     // Do not make the API wait for email delivery.
 
-    setImmediate(async () => {
-      try {
-        // Get requester name for notifications
-        const requesterResult = await pool.request()
-          .input('userId', sql.UniqueIdentifier, requestedById)
-          .query(`
-            SELECT first_name + ' ' + last_name as name, email
-            FROM USER_MASTER
-            WHERE user_id = @userId
-          `);
+//     setImmediate(async () => {
+//       try {
+//         // Get requester name for notifications
+//         const requesterResult = await pool.request()
+//           .input('userId', sql.UniqueIdentifier, requestedById)
+//           .query(`
+//             SELECT first_name + ' ' + last_name as name, email
+//             FROM USER_MASTER
+//             WHERE user_id = @userId
+//           `);
 
-        const requesterName = requesterResult.recordset[0]?.name || 'Unknown';
+//         const requesterName = requesterResult.recordset[0]?.name || 'Unknown';
 
-        // Get all coordinators and admins
-        const approversResult = await pool.request()
-          .query(`
-            SELECT user_id, first_name + ' ' + last_name as name, email
-            FROM USER_MASTER
-            WHERE role IN ('coordinator', 'admin', 'superadmin')
-              AND is_active = 1
-          `);
+//         // Get all coordinators and admins
+//         const approversResult = await pool.request()
+//           .query(`
+//             SELECT user_id, first_name + ' ' + last_name as name, email
+//             FROM USER_MASTER
+//             WHERE role IN ('coordinator', 'admin', 'superadmin')
+//               AND is_active = 1
+//           `);
 
-        const approvers = approversResult.recordset;
+//         const approvers = approversResult.recordset;
 
-        // Create in-app notifications
-        for (const approver of approvers) {
-          try {
-            await NotificationModel.createNotification({
-              user_id: approver.user_id,
-              ticket_id: null,
-              notification_type: 'consumable_request',
-              title: `New Consumable Request: ${requestNumber}`,
-              message: `${requesterName} has requested ${quantity_requested} x ${consumable.recordset[0].name}. Priority: ${priority || 'normal'}`,
-              priority: priority === 'urgent' ? 'high' : 'medium',
-              related_data: {
-                request_id: newId,
-                request_number: requestNumber,
-                consumable_name: consumable.recordset[0].name,
-                quantity: quantity_requested,
-                requester_name: requesterName,
-                priority: priority || 'normal'
-              }
-            });
-          } catch (notifError) {
-            console.error(
-              'Failed to create in-app notification for approver:',
-              notifError.message
-            );
-          }
-        }
+//         // Create in-app notifications
+//         for (const approver of approvers) {
+//           try {
+//             await NotificationModel.createNotification({
+//               user_id: approver.user_id,
+//               ticket_id: null,
+//               notification_type: 'consumable_request',
+//               title: `New Consumable Request: ${requestNumber}`,
+//               message: `${requesterName} has requested ${quantity_requested} x ${consumable.recordset[0].name}. Priority: ${priority || 'normal'}`,
+//               priority: priority === 'urgent' ? 'high' : 'medium',
+//               related_data: {
+//                 request_id: newId,
+//                 request_number: requestNumber,
+//                 consumable_name: consumable.recordset[0].name,
+//                 quantity: quantity_requested,
+//                 requester_name: requesterName,
+//                 priority: priority || 'normal'
+//               }
+//             });
+//           } catch (notifError) {
+//             console.error(
+//               'Failed to create in-app notification for approver:',
+//               notifError.message
+//             );
+//           }
+//         }
 
-        // Send email notifications
-        for (const approver of approvers) {
-          if (approver.email) {
-            try {
-              const emailSubject = `New Consumable Request: ${requestNumber}`;
+//         // Send email notifications
+//         for (const approver of approvers) {
+//           if (approver.email) {
+//             try {
+//               const emailSubject = `New Consumable Request: ${requestNumber}`;
 
-              const emailBody = `
-Hello ${approver.name},
+//               const emailBody = `
+// Hello ${approver.name},
 
-A new consumable request has been submitted and requires your attention.
+// A new consumable request has been submitted and requires your attention.
 
-Request Details:
-- Request Number: ${requestNumber}
-- Consumable: ${consumable.recordset[0].name}
-- Quantity: ${quantity_requested}
-- Requested By: ${requesterName}
-- Priority: ${(priority || 'normal').toUpperCase()}
-${purpose ? `- Purpose: ${purpose}` : ''}
+// Request Details:
+// - Request Number: ${requestNumber}
+// - Consumable: ${consumable.recordset[0].name}
+// - Quantity: ${quantity_requested}
+// - Requested By: ${requesterName}
+// - Priority: ${(priority || 'normal').toUpperCase()}
+// ${purpose ? `- Purpose: ${purpose}` : ''}
 
-Please log in to the Unified ITSM Platform to review and approve/reject this request.
+// Please log in to the Unified ITSM Platform to review and approve/reject this request.
 
-This is an automated notification. Please do not reply to this email.
-              `;
+// This is an automated notification. Please do not reply to this email.
+//               `;
 
-              await emailService.sendEmail(
-                approver.email,
-                emailSubject,
-                emailBody.trim()
-              );
-            } catch (emailError) {
-              console.error(
-                'Failed to send email notification to approver:',
-                emailError.message
-              );
-            }
-          }
-        }
+//               await emailService.sendEmail(
+//                 approver.email,
+//                 emailSubject,
+//                 emailBody.trim()
+//               );
+//             } catch (emailError) {
+//               console.error(
+//                 'Failed to send email notification to approver:',
+//                 emailError.message
+//               );
+//             }
+//           }
+//         }
 
-      } catch (notificationError) {
-        console.error(
-          'Failed to send background notifications for consumable request:',
-          notificationError
-        );
+//       } catch (notificationError) {
+//         console.error(
+//           'Failed to send background notifications for consumable request:',
+//           notificationError
+//         );
+//       }
+//     });
+
+    // Send notifications in the background.
+// Do not make the delivery API wait for email processing.
+setImmediate(async () => {
+  try {
+    await NotificationModel.createNotification({
+      user_id: reqData.requested_by,
+      ticket_id: null,
+      notification_type: 'consumable_delivered',
+      title: `Consumable Delivered: ${reqData.request_number}`,
+      message: `Your consumable request for ${reqData.quantity_requested} x ${reqData.consumable_name} has been delivered by ${reqData.engineer_name || 'the engineer'}.`,
+      priority: 'low',
+      related_data: {
+        request_id: id,
+        request_number: reqData.request_number,
+        consumable_name: reqData.consumable_name,
+        quantity: reqData.quantity_requested,
+        delivered_by: reqData.engineer_name
       }
     });
+
+    if (reqData.requester_email) {
+      const emailSubject =
+        `Consumable Delivered: ${reqData.request_number}`;
+
+      const emailBody = `
+Hello ${reqData.requester_name},
+
+Your consumable request has been delivered!
+
+Delivery Details:
+- Request Number: ${reqData.request_number}
+- Consumable: ${reqData.consumable_name}
+- Quantity: ${reqData.quantity_requested}
+- Delivered By: ${reqData.engineer_name || 'Engineer'}
+${delivery_notes ? `- Notes: ${delivery_notes}` : ''}
+
+If you have any issues with the delivery, please create a new ticket.
+
+This is an automated notification. Please do not reply to this email.
+      `;
+
+      await emailService.sendEmail(
+        reqData.requester_email,
+        emailSubject,
+        emailBody.trim()
+      );
+    }
+  } catch (notificationError) {
+    console.error(
+      'Background delivery notification failed:',
+      notificationError
+    );
+  }
+});
+
+// Return success immediately after the database update
+return sendSuccess(
+  res,
+  { request_number: reqData.request_number },
+  'Delivery confirmed successfully'
+);
 
     // Return response immediately without waiting for notifications
     return sendCreated(res, {
