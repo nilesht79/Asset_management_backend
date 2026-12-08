@@ -1059,19 +1059,29 @@ This is an automated notification. Please do not reply to this email.
 });
 
 // Return success immediately after the database update
-return sendSuccess(
-  res,
-  { request_number: reqData.request_number },
-  'Delivery confirmed successfully'
-);
+// return sendSuccess(
+//   res,
+//   { request_number: reqData.request_number },
+//   'Delivery confirmed successfully'
+// );
 
     // Return response immediately without waiting for notifications
+    // return sendCreated(res, {
+    //   id: newId,
+    //   request_number: requestNumber,
+    //   consumable_name: consumable.recordset[0].name,
+    //   requested_for: requestedById !== currentUserId ? requestedById : null
+    // }, 'Request created successfully');
+
     return sendCreated(res, {
-      id: newId,
-      request_number: requestNumber,
-      consumable_name: consumable.recordset[0].name,
-      requested_for: requestedById !== currentUserId ? requestedById : null
-    }, 'Request created successfully');
+  id: newId,
+  request_number: requestNumber,
+  consumable_name: consumable.recordset[0].name,
+  requested_for: requestedById !== currentUserId ? requestedById : null
+}, 'Request created successfully');
+
+  })
+);
 
   })
 );
