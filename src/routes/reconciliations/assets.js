@@ -813,6 +813,7 @@ router.get(
 
     // Prepare final response
     const departmentHistory = historyRows.map(row => ({
+      serial_number: row.serial_number,
       user_name: row.user_name,
       employee_id: row.employee_id,
 
