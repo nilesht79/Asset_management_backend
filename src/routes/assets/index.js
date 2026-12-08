@@ -4216,6 +4216,46 @@ for (const field of activityFields) {
   }
 }
 
+
+    // Capture assigned user's details when an Engineer changes department
+if (
+  activityChanges.department_id &&
+  String(activityActor.user_role || '').toLowerCase() === 'engineer'
+) {
+  let assignedUserSnapshot = {
+    user_name: 'Unassigned',
+    employee_id: null
+  };
+
+  if (existingAsset.assigned_to) {
+    const assignedUserResult = await pool.request()
+      .input(
+        'assignedTo',
+        sql.UniqueIdentifier,
+        existingAsset.assigned_to
+      )
+      .query(`
+        SELECT
+          first_name,
+          last_name,
+          employee_id
+        FROM USER_MASTER
+        WHERE user_id = @assignedTo
+      `);
+
+    if (assignedUserResult.recordset.length > 0) {
+      const assignedUser = assignedUserResult.recordset[0];
+
+      assignedUserSnapshot = {
+        user_name: `${assignedUser.first_name || ''} ${assignedUser.last_name || ''}`.trim(),
+        employee_id: assignedUser.employee_id || null
+      };
+    }
+  }
+
+  activityChanges.assigned_user = assignedUserSnapshot;
+}
+
     // Validate component hierarchy changes
     if (asset_type !== undefined) {
       // Prevent changing asset_type if asset has children installed
