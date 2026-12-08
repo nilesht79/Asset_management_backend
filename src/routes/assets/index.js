@@ -762,11 +762,32 @@ if (searchTerm) {
 //     }
 
     // Status - Multi Select
-    whereClause = addMultiSelectFilter(
-      whereClause, params,
-      'a.status', 'status',
-      status, sql.VarChar(20)
-    );
+    // whereClause = addMultiSelectFilter(
+    //   whereClause, params,
+    //   'a.status', 'status',
+    //   status, sql.VarChar(20)
+    // );
+    
+    // Status filter:
+      // Default inventory excludes in_use and disposed.
+      // If a status is explicitly selected, show only the selected statuses.
+      const selectedStatuses = normalizeFilterValues(status);
+      
+      if (selectedStatuses.length > 0) {
+        whereClause = addMultiSelectFilter(
+          whereClause,
+          params,
+          'a.status',
+          'status',
+          selectedStatuses,
+          sql.VarChar(20)
+        );
+      } else {
+        whereClause += `
+          AND LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
+              NOT IN ('in_use', 'disposed')
+        `;
+      }
     
     // Condition Status - Multi Select
     whereClause = addMultiSelectFilter(
@@ -1181,9 +1202,44 @@ router.get('/statistics',
   asyncHandler(async (req, res) => {
     const pool = await connectDB();
 
-    const result = await pool.request().query(`
+    // const result = await pool.request().query(`
+    //   SELECT
+    //     COUNT(*) as total_assets,
+    //     SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) as available_assets,
+    //     SUM(CASE WHEN status = 'assigned' THEN 1 ELSE 0 END) as assigned_assets,
+    //     SUM(CASE WHEN status = 'in_use' THEN 1 ELSE 0 END) as in_use_assets,
+    //     SUM(CASE WHEN status = 'under_repair' THEN 1 ELSE 0 END) as under_repair_assets,
+    //     SUM(CASE WHEN warranty_end_date IS NOT NULL AND warranty_end_date BETWEEN GETUTCDATE() AND DATEADD(day, 30, GETUTCDATE()) THEN 1 ELSE 0 END) as warranty_expiring_soon,
+    //     SUM(CASE WHEN warranty_end_date IS NOT NULL AND warranty_end_date < GETUTCDATE() THEN 1 ELSE 0 END) as warranty_expired,
+    //     SUM(CASE WHEN eol_date IS NOT NULL AND eol_date BETWEEN CAST(GETUTCDATE() AS DATE) AND DATEADD(month, 6, CAST(GETUTCDATE() AS DATE)) THEN 1 ELSE 0 END) as eol_approaching,
+    //     SUM(CASE WHEN eol_date IS NOT NULL AND eol_date < CAST(GETUTCDATE() AS DATE) THEN 1 ELSE 0 END) as eol_reached,
+    //     SUM(CASE WHEN eos_date IS NOT NULL AND eos_date BETWEEN CAST(GETUTCDATE() AS DATE) AND DATEADD(month, 3, CAST(GETUTCDATE() AS DATE)) THEN 1 ELSE 0 END) as eos_approaching,
+    //     SUM(CASE WHEN eos_date IS NOT NULL AND eos_date < CAST(GETUTCDATE() AS DATE) THEN 1 ELSE 0 END) as eos_reached,
+    //     SUM(CASE WHEN created_at >= DATEADD(month, -1, GETUTCDATE()) THEN 1 ELSE 0 END) as added_this_month,
+    //     AVG(CASE WHEN purchase_cost IS NOT NULL THEN purchase_cost ELSE 0 END) as average_cost,
+    //     SUM(CASE WHEN purchase_cost IS NOT NULL THEN purchase_cost ELSE 0 END) as total_value,
+    //     -- Count unique assets at risk (avoids double-counting assets with multiple risk factors)
+    //     SUM(CASE WHEN
+    //       status = 'under_repair' OR
+    //       (warranty_end_date IS NOT NULL AND warranty_end_date BETWEEN GETUTCDATE() AND DATEADD(day, 30, GETUTCDATE())) OR
+    //       (warranty_end_date IS NOT NULL AND warranty_end_date < GETUTCDATE()) OR
+    //       (eol_date IS NOT NULL AND eol_date BETWEEN CAST(GETUTCDATE() AS DATE) AND DATEADD(month, 6, CAST(GETUTCDATE() AS DATE))) OR
+    //       (eos_date IS NOT NULL AND eos_date < CAST(GETUTCDATE() AS DATE))
+    //     THEN 1 ELSE 0 END) as assets_at_risk
+    //   FROM assets
+    //   WHERE is_active = 1
+    // `);
+
+
+       const result = await pool.request().query(`
       SELECT
-        COUNT(*) as total_assets,
+        COUNT(
+            CASE
+              WHEN LOWER(LTRIM(RTRIM(COALESCE(status, ''))))
+                   NOT IN ('in_use', 'disposed')
+              THEN 1
+            END
+          ) as total_assets,
         SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) as available_assets,
         SUM(CASE WHEN status = 'assigned' THEN 1 ELSE 0 END) as assigned_assets,
         SUM(CASE WHEN status = 'in_use' THEN 1 ELSE 0 END) as in_use_assets,
@@ -1717,11 +1773,30 @@ router.get('/export',
 //     }
 
     // Status - Multi Select
-whereClause = addMultiSelectFilter(
-  whereClause, params,
-  'a.status', 'status',
-  status, sql.VarChar(20)
-);
+// whereClause = addMultiSelectFilter(
+//   whereClause, params,
+//   'a.status', 'status',
+//   status, sql.VarChar(20)
+// );
+
+    // Status filter for Excel export
+const selectedStatuses = normalizeFilterValues(status);
+
+if (selectedStatuses.length > 0) {
+  whereClause = addMultiSelectFilter(
+    whereClause,
+    params,
+    'a.status',
+    'status',
+    selectedStatuses,
+    sql.VarChar(20)
+  );
+} else {
+  whereClause += `
+    AND LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
+        NOT IN ('in_use', 'disposed')
+  `;
+}
 
 // Condition Status - Multi Select
 whereClause = addMultiSelectFilter(
