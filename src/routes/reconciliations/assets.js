@@ -703,26 +703,80 @@ router.get(
         sql.UniqueIdentifier,
         reconciliationId
       )
-      .query(`
-        SELECT DISTINCT
-          a.id,
-          a.asset_tag,
-          a.serial_number,
-          a.activity_history
-        FROM assets a
-        INNER JOIN RECONCILIATION_RECORDS rr
-          ON rr.asset_id = a.id
-        WHERE rr.reconciliation_id = @reconciliationId
-          AND a.is_active = 1
-          AND a.activity_history IS NOT NULL
-      `);
+      // .query(`
+      //   SELECT DISTINCT
+      //     a.id,
+      //     a.asset_tag,
+      //     a.serial_number,
+      //     a.activity_history
+      //   FROM assets a
+      //   INNER JOIN RECONCILIATION_RECORDS rr
+      //     ON rr.asset_id = a.id
+      //   WHERE rr.reconciliation_id = @reconciliationId
+      //     AND a.is_active = 1
+      //     AND a.activity_history IS NOT NULL
+      // `);
+
+    .query(`
+  SELECT DISTINCT
+    a.id,
+    a.asset_tag,
+    a.serial_number,
+    a.assigned_to,
+    a.activity_history
+  FROM assets a
+  INNER JOIN RECONCILIATION_RECORDS rr
+    ON rr.asset_id = a.id
+  WHERE rr.reconciliation_id = @reconciliationId
+    AND a.is_active = 1
+    AND a.activity_history IS NOT NULL
+`);
 
     const historyRows = [];
     const departmentIds = new Set();
 
     // Read activity history from each asset
-    for (const asset of assetsResult.recordset) {
-      let activities = [];
+    // for (const asset of assetsResult.recordset) {
+    //   let activities = [];
+
+    // Read activity history from each asset
+for (const asset of assetsResult.recordset) {
+
+  // Fallback for older history entries without assigned_user snapshot
+  let currentAssignedUser = {
+    user_name: 'N/A',
+    employee_id: 'N/A'
+  };
+
+  if (asset.assigned_to) {
+    const userResult = await pool.request()
+      .input(
+        'userId',
+        sql.UniqueIdentifier,
+        asset.assigned_to
+      )
+      .query(`
+        SELECT
+          first_name,
+          last_name,
+          employee_id
+        FROM USER_MASTER
+        WHERE user_id = @userId
+      `);
+
+    if (userResult.recordset.length > 0) {
+      const user = userResult.recordset[0];
+
+      currentAssignedUser = {
+        user_name:
+          `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'N/A',
+
+        employee_id: user.employee_id || 'N/A'
+      };
+    }
+  }
+
+  let activities = [];
 
       try {
         activities = JSON.parse(asset.activity_history || '[]');
@@ -763,17 +817,37 @@ router.get(
           departmentIds.add(updatedDepartmentId);
         }
 
+        // const assignedUser = activity.changes?.assigned_user || {};
+
+        // historyRows.push({
+        //   asset_id: asset.id,
+        //   user_name: assignedUser.user_name || 'N/A',
+        //   employee_id: assignedUser.employee_id || 'N/A',
+        //   previous_department_id: previousDepartmentId,
+        //   updated_department_id: updatedDepartmentId,
+        //   changed_at: activity.date,
+        //   engineer_name: activity.user_name || 'N/A'
+        // });
+
         const assignedUser = activity.changes?.assigned_user || {};
 
-        historyRows.push({
-          asset_id: asset.id,
-          user_name: assignedUser.user_name || 'N/A',
-          employee_id: assignedUser.employee_id || 'N/A',
-          previous_department_id: previousDepartmentId,
-          updated_department_id: updatedDepartmentId,
-          changed_at: activity.date,
-          engineer_name: activity.user_name || 'N/A'
-        });
+historyRows.push({
+  asset_id: asset.id,
+  asset_tag: asset.asset_tag || 'N/A',
+  serial_number: asset.serial_number || 'N/A',
+
+  // Prefer historical snapshot; fallback for older records
+  user_name:
+    assignedUser.user_name || currentAssignedUser.user_name,
+
+  employee_id:
+    assignedUser.employee_id || currentAssignedUser.employee_id,
+
+  previous_department_id: previousDepartmentId,
+  updated_department_id: updatedDepartmentId,
+  changed_at: activity.date,
+  engineer_name: activity.user_name || 'N/A'
+});
       }
     }
 
@@ -812,26 +886,50 @@ router.get(
     }
 
     // Prepare final response
+    // const departmentHistory = historyRows.map(row => ({
+    //   serial_number: row.serial_number,
+    //   user_name: row.user_name,
+    //   employee_id: row.employee_id,
+
+    //   previous_department: row.previous_department_id
+    //     ? departmentMap.get(
+    //         String(row.previous_department_id).toLowerCase()
+    //       ) || 'N/A'
+    //     : 'N/A',
+
+    //   updated_department: row.updated_department_id
+    //     ? departmentMap.get(
+    //         String(row.updated_department_id).toLowerCase()
+    //       ) || 'N/A'
+    //     : 'N/A',
+
+    //   changed_at: row.changed_at,
+    //   engineer_name: row.engineer_name
+    // }));
+
     const departmentHistory = historyRows.map(row => ({
-      serial_number: row.serial_number,
-      user_name: row.user_name,
-      employee_id: row.employee_id,
+  asset_id: row.asset_id,
+  asset_tag: row.asset_tag,
+  serial_number: row.serial_number,
 
-      previous_department: row.previous_department_id
-        ? departmentMap.get(
-            String(row.previous_department_id).toLowerCase()
-          ) || 'N/A'
-        : 'N/A',
+  user_name: row.user_name,
+  employee_id: row.employee_id,
 
-      updated_department: row.updated_department_id
-        ? departmentMap.get(
-            String(row.updated_department_id).toLowerCase()
-          ) || 'N/A'
-        : 'N/A',
+  previous_department: row.previous_department_id
+    ? departmentMap.get(
+        String(row.previous_department_id).toLowerCase()
+      ) || 'N/A'
+    : 'N/A',
 
-      changed_at: row.changed_at,
-      engineer_name: row.engineer_name
-    }));
+  updated_department: row.updated_department_id
+    ? departmentMap.get(
+        String(row.updated_department_id).toLowerCase()
+      ) || 'N/A'
+    : 'N/A',
+
+  changed_at: row.changed_at,
+  engineer_name: row.engineer_name
+}));
 
     // Latest changes first
     departmentHistory.sort(
