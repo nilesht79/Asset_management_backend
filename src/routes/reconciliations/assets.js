@@ -681,6 +681,171 @@ router.get(
   })
 );
 
+// ============================================================================
+// GET /reconciliations/:id/assets/department-history
+// Department change history - Admin and SuperAdmin only
+// ============================================================================
+router.get(
+  '/department-history',
+  requireRole([
+    USER_ROLES.ADMIN,
+    USER_ROLES.SUPERADMIN
+  ]),
+  asyncHandler(async (req, res) => {
+    const { id: reconciliationId } = req.params;
+
+    const pool = await connectDB();
+
+    // Get assets belonging to this reconciliation
+    const assetsResult = await pool.request()
+      .input(
+        'reconciliationId',
+        sql.UniqueIdentifier,
+        reconciliationId
+      )
+      .query(`
+        SELECT DISTINCT
+          a.id,
+          a.asset_tag,
+          a.serial_number,
+          a.activity_history
+        FROM assets a
+        INNER JOIN RECONCILIATION_RECORDS rr
+          ON rr.asset_id = a.id
+        WHERE rr.reconciliation_id = @reconciliationId
+          AND a.is_active = 1
+          AND a.activity_history IS NOT NULL
+      `);
+
+    const historyRows = [];
+    const departmentIds = new Set();
+
+    // Read activity history from each asset
+    for (const asset of assetsResult.recordset) {
+      let activities = [];
+
+      try {
+        activities = JSON.parse(asset.activity_history || '[]');
+
+        if (!Array.isArray(activities)) {
+          activities = [];
+        }
+      } catch (error) {
+        console.error(
+          'Failed to parse department history for asset:',
+          asset.id,
+          error.message
+        );
+
+        continue;
+      }
+
+      for (const activity of activities) {
+        const departmentChange =
+          activity.changes?.department_id;
+
+        // Only show department changes made by Engineers
+        if (
+          !departmentChange ||
+          String(activity.user_role || '').toLowerCase() !== 'engineer'
+        ) {
+          continue;
+        }
+
+        const previousDepartmentId = departmentChange.old || null;
+        const updatedDepartmentId = departmentChange.new || null;
+
+        if (previousDepartmentId) {
+          departmentIds.add(previousDepartmentId);
+        }
+
+        if (updatedDepartmentId) {
+          departmentIds.add(updatedDepartmentId);
+        }
+
+        const assignedUser = activity.changes?.assigned_user || {};
+
+        historyRows.push({
+          asset_id: asset.id,
+          user_name: assignedUser.user_name || 'N/A',
+          employee_id: assignedUser.employee_id || 'N/A',
+          previous_department_id: previousDepartmentId,
+          updated_department_id: updatedDepartmentId,
+          changed_at: activity.date,
+          engineer_name: activity.user_name || 'N/A'
+        });
+      }
+    }
+
+    // Get department names
+    const departmentMap = new Map();
+
+    if (departmentIds.size > 0) {
+      const departmentRequest = pool.request();
+
+      const placeholders = [...departmentIds].map(
+        (departmentId, index) => {
+          departmentRequest.input(
+            `department${index}`,
+            sql.UniqueIdentifier,
+            departmentId
+          );
+
+          return `@department${index}`;
+        }
+      );
+
+      const departmentResult = await departmentRequest.query(`
+        SELECT
+          department_id,
+          department_name
+        FROM DEPARTMENT_MASTER
+        WHERE department_id IN (${placeholders.join(', ')})
+      `);
+
+      departmentResult.recordset.forEach(department => {
+        departmentMap.set(
+          String(department.department_id).toLowerCase(),
+          department.department_name
+        );
+      });
+    }
+
+    // Prepare final response
+    const departmentHistory = historyRows.map(row => ({
+      user_name: row.user_name,
+      employee_id: row.employee_id,
+
+      previous_department: row.previous_department_id
+        ? departmentMap.get(
+            String(row.previous_department_id).toLowerCase()
+          ) || 'N/A'
+        : 'N/A',
+
+      updated_department: row.updated_department_id
+        ? departmentMap.get(
+            String(row.updated_department_id).toLowerCase()
+          ) || 'N/A'
+        : 'N/A',
+
+      changed_at: row.changed_at,
+      engineer_name: row.engineer_name
+    }));
+
+    // Latest changes first
+    departmentHistory.sort(
+      (a, b) =>
+        new Date(b.changed_at) - new Date(a.changed_at)
+    );
+
+    return sendSuccess(
+      res,
+      departmentHistory,
+      'Department change history retrieved successfully'
+    );
+  })
+);
+
 
 // ============================================================================
 // ROUTE: GET /reconciliations/:id/assets
