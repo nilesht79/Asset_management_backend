@@ -453,7 +453,8 @@ router.get('/',
 
     const pool = await connectDB();
 
-    // TEMPORARY ASSET SEARCH DIAGNOSTIC
+
+// TEMPORARY ASSET SEARCH DIAGNOSTIC
 if (search) {
   const debugResult = await pool.request()
     .input('debugSearch', sql.NVarChar(255), '%26C18148%')
@@ -461,29 +462,41 @@ if (search) {
       SELECT
         DB_NAME() AS database_name,
         @@SERVERNAME AS server_name,
-        (
-          SELECT COUNT(*)
-          FROM assets
-          WHERE serial_number LIKE @debugSearch
-        ) AS serial_match_count,
-        (
-          SELECT COUNT(*)
-          FROM assets a
-          INNER JOIN products p
-            ON a.product_id = p.id
-          WHERE a.is_active = 1
-            AND LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
-                NOT IN ('in_use', 'disposed')
-            AND UPPER(COALESCE(a.serial_number, ''))
-                LIKE UPPER(@debugSearch)
-        ) AS inventory_match_count
+        a.id,
+        a.asset_tag,
+        a.serial_number,
+        a.status,
+        a.is_active,
+        p.id AS matched_product_id,
+
+        CASE
+          WHEN a.serial_number LIKE @debugSearch
+          THEN 1 ELSE 0
+        END AS serial_match,
+
+        CASE
+          WHEN a.is_active = 1
+          THEN 1 ELSE 0
+        END AS active_match,
+
+        CASE
+          WHEN LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
+               NOT IN ('in_use', 'disposed')
+          THEN 1 ELSE 0
+        END AS status_match
+
+      FROM assets a
+      LEFT JOIN products p
+        ON a.product_id = p.id
+      WHERE a.serial_number LIKE @debugSearch;
     `);
 
   console.log(
-    '[ASSET SEARCH DEBUG]',
-    debugResult.recordset[0]
+    '[ASSET SEARCH ROW DEBUG]',
+    debugResult.recordset
   );
 }
+
 
 
 
@@ -1058,6 +1071,8 @@ whereClause = addMultiSelectFilter(
 `);
 
     const total = countResult.recordset[0].total;
+    console.log('[ASSET SEARCH WHERE]', whereClause);
+console.log('[ASSET SEARCH TOTAL]', total);
     // Get paginated results
     const dataRequest = pool.request();
     params.forEach(param => dataRequest.input(param.name, param.type, param.value));
