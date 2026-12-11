@@ -1087,8 +1087,8 @@ LEFT JOIN USER_MASTER u
 ON COALESCE(parent.assigned_to, a.assigned_to) = u.user_id
 
 -- Department
-LEFT JOIN DEPARTMENT_MASTER d
-    ON a.department_id = d.department_id
+LEFT JOIN DEPARTMENT_MASTER dept
+    ON a.department_id = dept.department_id
 
 -- Location
 LEFT JOIN locations l
