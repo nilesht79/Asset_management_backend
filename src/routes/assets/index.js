@@ -453,34 +453,7 @@ router.get('/',
 
     const pool = await connectDB();
 
-    // TEMPORARY: Diagnose global asset search
-if (searchTerm) {
-  const diagnostic = await pool.request()
-    .input(
-      'diagnosticSearch',
-      sql.NVarChar(255),
-      `%${searchTerm.toUpperCase()}%`
-    )
-    .query(`
-      SELECT
-        DB_NAME() AS database_name,
-        @@SERVERNAME AS server_name,
-        COUNT(*) AS matching_assets
-      FROM assets a
-      INNER JOIN products p
-        ON a.product_id = p.id
-      WHERE a.is_active = 1
-        AND UPPER(COALESCE(a.serial_number, ''))
-            LIKE @diagnosticSearch
-        AND LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
-            NOT IN ('in_use', 'disposed')
-    `);
 
-  console.log(
-    '[ASSET SEARCH DIAGNOSTIC]',
-    diagnostic.recordset[0]
-  );
-}
 
     // Build WHERE clause
     // Exclude standby assets from regular inventory (they have their own standby pool view)
