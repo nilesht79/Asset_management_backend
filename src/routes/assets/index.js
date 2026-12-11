@@ -1573,7 +1573,11 @@ router.get('/my-assets',
         LEFT JOIN categories subcat ON p.subcategory_id = subcat.id
         WHERE a.assigned_to = @userId
           AND a.is_active = 1
-          AND a.status IN ('assigned', 'in_use')
+          AND (
+            LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
+              IN ('assigned', 'in_use', 'standby')
+            OR ISNULL(a.is_standby_asset, 0) = 1
+          )
           AND (a.asset_type IS NULL OR a.asset_type IN ('standalone', 'parent'))
 
         UNION ALL
@@ -1663,9 +1667,13 @@ router.get('/user/:userId/assets',
         LEFT JOIN product_types pt ON p.type_id = pt.id
         LEFT JOIN categories subcat ON p.subcategory_id = subcat.id
         WHERE a.assigned_to = @userId
-          AND a.is_active = 1
-          AND a.status IN ('assigned', 'in_use')
-          AND (a.asset_type IS NULL OR a.asset_type IN ('standalone', 'parent'))
+              AND a.is_active = 1
+              AND (
+                LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
+                  IN ('assigned', 'in_use', 'standby')
+                OR ISNULL(a.is_standby_asset, 0) = 1
+              )
+              AND (a.asset_type IS NULL OR a.asset_type IN ('standalone', 'parent'))
 
         UNION ALL
 
