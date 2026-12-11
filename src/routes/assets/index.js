@@ -453,6 +453,38 @@ router.get('/',
 
     const pool = await connectDB();
 
+    // TEMPORARY ASSET SEARCH DIAGNOSTIC
+if (search) {
+  const debugResult = await pool.request()
+    .input('debugSearch', sql.NVarChar(255), '%26C18148%')
+    .query(`
+      SELECT
+        DB_NAME() AS database_name,
+        @@SERVERNAME AS server_name,
+        (
+          SELECT COUNT(*)
+          FROM assets
+          WHERE serial_number LIKE @debugSearch
+        ) AS serial_match_count,
+        (
+          SELECT COUNT(*)
+          FROM assets a
+          INNER JOIN products p
+            ON a.product_id = p.id
+          WHERE a.is_active = 1
+            AND LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
+                NOT IN ('in_use', 'disposed')
+            AND UPPER(COALESCE(a.serial_number, ''))
+                LIKE UPPER(@debugSearch)
+        ) AS inventory_match_count
+    `);
+
+  console.log(
+    '[ASSET SEARCH DEBUG]',
+    debugResult.recordset[0]
+  );
+}
+
 
 
     // Build WHERE clause
