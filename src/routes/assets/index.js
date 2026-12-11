@@ -820,7 +820,25 @@ if (searchTerm) {
       // If a status is explicitly selected, show only the selected statuses.
       const selectedStatuses = normalizeFilterValues(status);
       
+      // if (selectedStatuses.length > 0) {
+      //   whereClause = addMultiSelectFilter(
+      //     whereClause,
+      //     params,
+      //     'a.status',
+      //     'status',
+      //     selectedStatuses,
+      //     sql.VarChar(20)
+      //   );
+      // } else {
+      //   whereClause += `
+      //     AND LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
+      //         NOT IN ('in_use', 'disposed')
+      //   `;
+      // }
+
+    
       if (selectedStatuses.length > 0) {
+        // Respect explicitly selected statuses
         whereClause = addMultiSelectFilter(
           whereClause,
           params,
@@ -829,12 +847,21 @@ if (searchTerm) {
           selectedStatuses,
           sql.VarChar(20)
         );
+      } else if (searchTerm) {
+        // During global search, include in_use assets,
+        // but continue excluding disposed assets.
+        whereClause += `
+          AND LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
+              <> 'disposed'
+        `;
       } else {
+        // Default inventory: exclude in_use and disposed
         whereClause += `
           AND LOWER(LTRIM(RTRIM(COALESCE(a.status, ''))))
               NOT IN ('in_use', 'disposed')
         `;
       }
+
     
     // Condition Status - Multi Select
     whereClause = addMultiSelectFilter(
