@@ -11,21 +11,56 @@ const { asyncHandler } = require('../middleware/error-handler');
  * @desc    Get recent asset movements across all assets
  * @access  Authenticated users
  */
+// exports.getRecentMovements = asyncHandler(async (req, res) => {
+//   const {
+//     limit = 50,
+//     offset = 0,
+//     assetTag,        // Filter by asset tag (partial match)
+//     movementType,    // Filter by movement type (exact match)
+//     status,          // Filter by status (exact match)
+//     startDate,       // Filter by date range start
+//     endDate          // Filter by date range end
+//   } = req.query;
+
+//   const result = await AssetMovementModel.getRecentMovements({
+//     limit: parseInt(limit),
+//     offset: parseInt(offset),
+//     assetTag,
+//     movementType,
+//     status,
+//     startDate,
+//     endDate
+//   });
+
+//   res.status(200).json({
+//     success: true,
+//     data: result.data,
+//     pagination: {
+//       limit: parseInt(limit),
+//       offset: parseInt(offset),
+//       count: result.data.length,
+//       total: result.total
+//     }
+//   });
+// });
+
 exports.getRecentMovements = asyncHandler(async (req, res) => {
   const {
     limit = 50,
     offset = 0,
-    assetTag,        // Filter by asset tag (partial match)
-    movementType,    // Filter by movement type (exact match)
-    status,          // Filter by status (exact match)
-    startDate,       // Filter by date range start
-    endDate          // Filter by date range end
+    assetTag,
+    search,
+    movementType,
+    status,
+    startDate,
+    endDate
   } = req.query;
 
   const result = await AssetMovementModel.getRecentMovements({
-    limit: parseInt(limit),
-    offset: parseInt(offset),
+    limit: parseInt(limit, 10),
+    offset: parseInt(offset, 10),
     assetTag,
+    search,
     movementType,
     status,
     startDate,
@@ -36,13 +71,14 @@ exports.getRecentMovements = asyncHandler(async (req, res) => {
     success: true,
     data: result.data,
     pagination: {
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit: parseInt(limit, 10),
+      offset: parseInt(offset, 10),
       count: result.data.length,
       total: result.total
     }
   });
 });
+
 
 /**
  * @route   GET /api/v1/assets/:assetId/movements
@@ -228,9 +264,39 @@ exports.getMovementStatistics = asyncHandler(async (req, res) => {
  * @desc    Export asset movements to Excel with filters
  * @access  Authenticated users
  */
+// exports.exportToExcel = asyncHandler(async (req, res) => {
+//   const {
+//     assetTag,
+//     movementType,
+//     status,
+//     startDate,
+//     endDate
+//   } = req.query;
+
+//   const buffer = await AssetMovementModel.exportToExcel({
+//     assetTag,
+//     movementType,
+//     status,
+//     startDate,
+//     endDate
+//   });
+
+//   // Generate filename with timestamp
+//   const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0];
+//   const filename = `Asset_Movements_${timestamp}.xlsx`;
+
+//   // Set headers for file download
+//   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+//   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+//   res.setHeader('Content-Length', buffer.length);
+
+//   res.send(buffer);
+// });
+
 exports.exportToExcel = asyncHandler(async (req, res) => {
   const {
     assetTag,
+    search,
     movementType,
     status,
     startDate,
@@ -239,19 +305,29 @@ exports.exportToExcel = asyncHandler(async (req, res) => {
 
   const buffer = await AssetMovementModel.exportToExcel({
     assetTag,
+    search,
     movementType,
     status,
     startDate,
     endDate
   });
 
-  // Generate filename with timestamp
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0];
+  const timestamp = new Date().toISOString()
+    .replace(/[:.]/g, '-')
+    .split('T')[0];
+
   const filename = `Asset_Movements_${timestamp}.xlsx`;
 
-  // Set headers for file download
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${filename}"`
+  );
+
   res.setHeader('Content-Length', buffer.length);
 
   res.send(buffer);
