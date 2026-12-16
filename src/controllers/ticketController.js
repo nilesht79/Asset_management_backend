@@ -2371,6 +2371,35 @@ Helpdesk
     }
   }
 
+
+  
+/**
+ * Get statistics for the currently logged-in engineer
+ * GET /api/tickets/my-ticket-stats
+ */
+static async getMyTicketStats(req, res) {
+  try {
+    const engineerId = req.oauth.user.id;
+
+    const stats = await TicketModel.getEngineerTicketStats(engineerId);
+
+    return sendSuccess(
+      res,
+      stats,
+      'Engineer ticket statistics fetched successfully'
+    );
+
+  } catch (error) {
+    console.error('Get engineer ticket stats error:', error);
+    return sendError(
+      res,
+      error.message || 'Failed to fetch engineer ticket statistics',
+      500
+    );
+  }
+}
+
+
   /**
    * Get tickets created by current user (employee view)
    * GET /api/tickets/my-created-tickets
