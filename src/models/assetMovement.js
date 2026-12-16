@@ -163,161 +163,303 @@ class AssetMovementModel {
    * @param {object} options - Query options
    * @returns {Promise<Array>} Recent movement records
    */
-  static async getRecentMovements(options = {}) {
-    try {
-      const pool = await connectDB();
-      const {
-        limit = 50,
-        offset = 0,
-        assetTag,
-        movementType,
-        status,
-        startDate,
-        endDate
-      } = options;
+  // static async getRecentMovements(options = {}) {
+  //   try {
+  //     const pool = await connectDB();
+  //     const {
+  //       limit = 50,
+  //       offset = 0,
+  //       assetTag,
+  //       movementType,
+  //       status,
+  //       startDate,
+  //       endDate
+  //     } = options;
 
-      // Build dynamic WHERE clause
-      const whereConditions = [];
+  //     // Build dynamic WHERE clause
+  //     const whereConditions = [];
 
-      // Create separate requests for count and data
-      const countRequest = pool.request();
-      const dataRequest = pool.request();
+  //     // Create separate requests for count and data
+  //     const countRequest = pool.request();
+  //     const dataRequest = pool.request();
 
-      // Add filters if provided (to both requests)
-      if (assetTag) {
-        whereConditions.push('a.serial_number LIKE @assetTag');
-        countRequest.input('assetTag', `%${assetTag}%`);
-        dataRequest.input('assetTag', `%${assetTag}%`);
-      }
+  //     // Add filters if provided (to both requests)
+  //     if (assetTag) {
+  //       whereConditions.push('a.serial_number LIKE @assetTag');
+  //       countRequest.input('assetTag', `%${assetTag}%`);
+  //       dataRequest.input('assetTag', `%${assetTag}%`);
+  //     }
 
-      if (movementType) {
-        whereConditions.push('am.movement_type = @movementType');
-        countRequest.input('movementType', movementType);
-        dataRequest.input('movementType', movementType);
-      }
+  //     if (movementType) {
+  //       whereConditions.push('am.movement_type = @movementType');
+  //       countRequest.input('movementType', movementType);
+  //       dataRequest.input('movementType', movementType);
+  //     }
 
-      if (status) {
-        whereConditions.push('am.status = @status');
-        countRequest.input('status', status);
-        dataRequest.input('status', status);
-      }
+  //     if (status) {
+  //       whereConditions.push('am.status = @status');
+  //       countRequest.input('status', status);
+  //       dataRequest.input('status', status);
+  //     }
 
-      if (startDate) {
-        whereConditions.push('am.movement_date >= @startDate');
-        countRequest.input('startDate', startDate);
-        dataRequest.input('startDate', startDate);
-      }
+  //     if (startDate) {
+  //       whereConditions.push('am.movement_date >= @startDate');
+  //       countRequest.input('startDate', startDate);
+  //       dataRequest.input('startDate', startDate);
+  //     }
 
-      if (endDate) {
-        // Add one day to endDate to include the entire end date
-        whereConditions.push('am.movement_date < DATEADD(day, 1, @endDate)');
-        countRequest.input('endDate', endDate);
-        dataRequest.input('endDate', endDate);
-      }
+  //     if (endDate) {
+  //       // Add one day to endDate to include the entire end date
+  //       whereConditions.push('am.movement_date < DATEADD(day, 1, @endDate)');
+  //       countRequest.input('endDate', endDate);
+  //       dataRequest.input('endDate', endDate);
+  //     }
 
-      // Build WHERE clause
-      const whereClause = whereConditions.length > 0
-        ? 'WHERE ' + whereConditions.join(' AND ')
-        : '';
+  //     // Build WHERE clause
+  //     const whereClause = whereConditions.length > 0
+  //       ? 'WHERE ' + whereConditions.join(' AND ')
+  //       : '';
 
-      // Get total count
-      const countResult = await countRequest.query(`
-        SELECT COUNT(*) as total
-        FROM ASSET_MOVEMENTS am
-        LEFT JOIN ASSETS a ON am.asset_id = a.id
-        ${whereClause}
-      `);
+  //     // Get total count
+  //     const countResult = await countRequest.query(`
+  //       SELECT COUNT(*) as total
+  //       FROM ASSET_MOVEMENTS am
+  //       LEFT JOIN ASSETS a ON am.asset_id = a.id
+  //       ${whereClause}
+  //     `);
 
-      const totalCount = countResult.recordset[0].total;
+  //     const totalCount = countResult.recordset[0].total;
 
-      // Get paginated data
-      dataRequest.input('limit', limit);
-      dataRequest.input('offset', offset);
+  //     // Get paginated data
+  //     dataRequest.input('limit', limit);
+  //     dataRequest.input('offset', offset);
 
-      // const dataResult = await dataRequest.query(`
-      //   SELECT
-      //     am.id,
-      //     am.asset_id,
-      //     am.asset_tag,
-      //     a.serial_number,
-      //     am.assigned_to,
-      //     am.assigned_to_name,
-      //     am.location_id,
-      //     am.location_name,
-      //     am.movement_type,
-      //     am.status,
-      //     am.previous_user_id,
-      //     am.previous_user_name,
-      //     am.previous_location_id,
-      //     am.previous_location_name,
-      //     am.movement_date,
-      //     am.reason,
-      //     am.notes,
-      //     am.performed_by,
-      //     am.performed_by_name,
-      //     am.created_at
-      //   FROM ASSET_MOVEMENTS am
-      //   LEFT JOIN ASSETS a ON am.asset_id = a.id
-      //   ${whereClause}
-      //   ORDER BY am.movement_date DESC
-      //   OFFSET @offset ROWS
-      //   FETCH NEXT @limit ROWS ONLY
-      // `);
+  //     // const dataResult = await dataRequest.query(`
+  //     //   SELECT
+  //     //     am.id,
+  //     //     am.asset_id,
+  //     //     am.asset_tag,
+  //     //     a.serial_number,
+  //     //     am.assigned_to,
+  //     //     am.assigned_to_name,
+  //     //     am.location_id,
+  //     //     am.location_name,
+  //     //     am.movement_type,
+  //     //     am.status,
+  //     //     am.previous_user_id,
+  //     //     am.previous_user_name,
+  //     //     am.previous_location_id,
+  //     //     am.previous_location_name,
+  //     //     am.movement_date,
+  //     //     am.reason,
+  //     //     am.notes,
+  //     //     am.performed_by,
+  //     //     am.performed_by_name,
+  //     //     am.created_at
+  //     //   FROM ASSET_MOVEMENTS am
+  //     //   LEFT JOIN ASSETS a ON am.asset_id = a.id
+  //     //   ${whereClause}
+  //     //   ORDER BY am.movement_date DESC
+  //     //   OFFSET @offset ROWS
+  //     //   FETCH NEXT @limit ROWS ONLY
+  //     // `);
 
-      const dataResult = await dataRequest.query(`
-      SELECT
-          am.id,
-          am.asset_id,
-          am.asset_tag,
-          a.serial_number,
+  //     const dataResult = await dataRequest.query(`
+  //     SELECT
+  //         am.id,
+  //         am.asset_id,
+  //         am.asset_tag,
+  //         a.serial_number,
         
-          c.name AS subcategory_name,
+  //         c.name AS subcategory_name,
         
-          am.assigned_to,
-          am.assigned_to_name,
-          am.location_id,
-          am.location_name,
-          am.movement_type,
-          am.status,
-          am.previous_user_id,
-          am.previous_user_name,
-          am.previous_location_id,
-          am.previous_location_name,
-          am.movement_date,
-          am.reason,
-          am.notes,
-          am.performed_by,
-          am.performed_by_name,
-          am.created_at
+  //         am.assigned_to,
+  //         am.assigned_to_name,
+  //         am.location_id,
+  //         am.location_name,
+  //         am.movement_type,
+  //         am.status,
+  //         am.previous_user_id,
+  //         am.previous_user_name,
+  //         am.previous_location_id,
+  //         am.previous_location_name,
+  //         am.movement_date,
+  //         am.reason,
+  //         am.notes,
+  //         am.performed_by,
+  //         am.performed_by_name,
+  //         am.created_at
         
-        FROM ASSET_MOVEMENTS am
+  //       FROM ASSET_MOVEMENTS am
         
-        LEFT JOIN ASSETS a
-            ON am.asset_id = a.id
+  //       LEFT JOIN ASSETS a
+  //           ON am.asset_id = a.id
         
-        LEFT JOIN PRODUCTS p
-            ON a.product_id = p.id
+  //       LEFT JOIN PRODUCTS p
+  //           ON a.product_id = p.id
         
-        LEFT JOIN CATEGORIES c
-            ON p.subcategory_id = c.id
+  //       LEFT JOIN CATEGORIES c
+  //           ON p.subcategory_id = c.id
         
-        ${whereClause}
+  //       ${whereClause}
         
-        ORDER BY am.movement_date DESC
+  //       ORDER BY am.movement_date DESC
         
-        OFFSET @offset ROWS
-        FETCH NEXT @limit ROWS ONLY
-      `);
+  //       OFFSET @offset ROWS
+  //       FETCH NEXT @limit ROWS ONLY
+  //     `);
 
-      return {
-        data: dataResult.recordset,
-        total: totalCount
-      };
-    } catch (error) {
-      console.error('Error fetching recent movements:', error);
-      throw error;
+  //     return {
+  //       data: dataResult.recordset,
+  //       total: totalCount
+  //     };
+  //   } catch (error) {
+  //     console.error('Error fetching recent movements:', error);
+  //     throw error;
+  //   }
+  // }
+
+  
+static async getRecentMovements(options = {}) {
+  try {
+    const pool = await connectDB();
+
+    const {
+      limit = 50,
+      offset = 0,
+      assetTag,
+      search,
+      movementType,
+      status,
+      startDate,
+      endDate
+    } = options;
+
+    const whereConditions = [];
+
+    const countRequest = pool.request();
+    const dataRequest = pool.request();
+
+    // Legacy asset tag / serial number filter
+    if (assetTag) {
+      whereConditions.push('a.serial_number LIKE @assetTag');
+
+      countRequest.input('assetTag', `%${assetTag}%`);
+      dataRequest.input('assetTag', `%${assetTag}%`);
     }
+
+    // Search by serial number OR employee name (From / To)
+    if (search && search.trim()) {
+      whereConditions.push(`
+        (
+          a.serial_number LIKE @search
+          OR am.previous_user_name LIKE @search
+          OR am.assigned_to_name LIKE @search
+        )
+      `);
+
+      const searchValue = `%${search.trim()}%`;
+
+      countRequest.input('search', searchValue);
+      dataRequest.input('search', searchValue);
+    }
+
+    if (movementType) {
+      whereConditions.push('am.movement_type = @movementType');
+
+      countRequest.input('movementType', movementType);
+      dataRequest.input('movementType', movementType);
+    }
+
+    if (status) {
+      whereConditions.push('am.status = @status');
+
+      countRequest.input('status', status);
+      dataRequest.input('status', status);
+    }
+
+    if (startDate) {
+      whereConditions.push('am.movement_date >= @startDate');
+
+      countRequest.input('startDate', startDate);
+      dataRequest.input('startDate', startDate);
+    }
+
+    if (endDate) {
+      whereConditions.push(
+        'am.movement_date < DATEADD(day, 1, @endDate)'
+      );
+
+      countRequest.input('endDate', endDate);
+      dataRequest.input('endDate', endDate);
+    }
+
+    const whereClause = whereConditions.length > 0
+      ? 'WHERE ' + whereConditions.join(' AND ')
+      : '';
+
+    // Get total matching records
+    const countResult = await countRequest.query(`
+      SELECT COUNT(*) AS total
+      FROM ASSET_MOVEMENTS am
+      LEFT JOIN ASSETS a
+        ON am.asset_id = a.id
+      ${whereClause}
+    `);
+
+    const totalCount = countResult.recordset[0].total;
+
+    // Get paginated movement records
+    dataRequest.input('limit', limit);
+    dataRequest.input('offset', offset);
+
+    const dataResult = await dataRequest.query(`
+      SELECT
+        am.id,
+        am.asset_id,
+        am.asset_tag,
+        a.serial_number,
+        c.name AS subcategory_name,
+        am.assigned_to,
+        am.assigned_to_name,
+        am.location_id,
+        am.location_name,
+        am.movement_type,
+        am.status,
+        am.previous_user_id,
+        am.previous_user_name,
+        am.previous_location_id,
+        am.previous_location_name,
+        am.movement_date,
+        am.reason,
+        am.notes,
+        am.performed_by,
+        am.performed_by_name,
+        am.created_at
+      FROM ASSET_MOVEMENTS am
+      LEFT JOIN ASSETS a
+        ON am.asset_id = a.id
+      LEFT JOIN PRODUCTS p
+        ON a.product_id = p.id
+      LEFT JOIN CATEGORIES c
+        ON p.subcategory_id = c.id
+      ${whereClause}
+      ORDER BY am.movement_date DESC
+      OFFSET @offset ROWS
+      FETCH NEXT @limit ROWS ONLY
+    `);
+
+    return {
+      data: dataResult.recordset,
+      total: totalCount
+    };
+
+  } catch (error) {
+    console.error('Error fetching recent movements:', error);
+    throw error;
   }
+}
+
 
   /**
    * Create a new movement record
@@ -604,46 +746,106 @@ class AssetMovementModel {
   static async exportToExcel(options = {}) {
     try {
       const pool = await connectDB();
+      // const {
+      //   assetTag,
+      //   movementType,
+      //   status,
+      //   startDate,
+      //   endDate
+      // } = options;
+
+      // // Build dynamic WHERE clause (same logic as getRecentMovements)
+      // const whereConditions = [];
+      // const request = pool.request();
+
+      // if (assetTag) {
+      //   whereConditions.push('asset_tag LIKE @assetTag');
+      //   request.input('assetTag', `%${assetTag}%`);
+      // }
+
+      // if (movementType) {
+      //   whereConditions.push('movement_type = @movementType');
+      //   request.input('movementType', movementType);
+      // }
+
+      // if (status) {
+      //   whereConditions.push('status = @status');
+      //   request.input('status', status);
+      // }
+
+      // if (startDate) {
+      //   whereConditions.push('movement_date >= @startDate');
+      //   request.input('startDate', startDate);
+      // }
+
+      // if (endDate) {
+      //   whereConditions.push('movement_date < DATEADD(day, 1, @endDate)');
+      //   request.input('endDate', endDate);
+      // }
+
+      // const whereClause = whereConditions.length > 0
+      //   ? `WHERE ${whereConditions.join(' AND ')}`
+      //   : '';
+
+      
       const {
         assetTag,
+        search,
         movementType,
         status,
         startDate,
         endDate
       } = options;
-
-      // Build dynamic WHERE clause (same logic as getRecentMovements)
+      
+      // Build dynamic WHERE clause
       const whereConditions = [];
       const request = pool.request();
-
+      
+      // Legacy asset tag filter
       if (assetTag) {
-        whereConditions.push('asset_tag LIKE @assetTag');
+        whereConditions.push('am.asset_tag LIKE @assetTag');
         request.input('assetTag', `%${assetTag}%`);
       }
-
+      
+      // Search by serial number OR employee name
+      if (search && search.trim()) {
+        whereConditions.push(`
+          (
+            a.serial_number LIKE @search
+            OR am.previous_user_name LIKE @search
+            OR am.assigned_to_name LIKE @search
+          )
+        `);
+      
+        request.input('search', `%${search.trim()}%`);
+      }
+      
       if (movementType) {
-        whereConditions.push('movement_type = @movementType');
+        whereConditions.push('am.movement_type = @movementType');
         request.input('movementType', movementType);
       }
-
+      
       if (status) {
-        whereConditions.push('status = @status');
+        whereConditions.push('am.status = @status');
         request.input('status', status);
       }
-
+      
       if (startDate) {
-        whereConditions.push('movement_date >= @startDate');
+        whereConditions.push('am.movement_date >= @startDate');
         request.input('startDate', startDate);
       }
-
+      
       if (endDate) {
-        whereConditions.push('movement_date < DATEADD(day, 1, @endDate)');
+        whereConditions.push(
+          'am.movement_date < DATEADD(day, 1, @endDate)'
+        );
         request.input('endDate', endDate);
       }
-
+      
       const whereClause = whereConditions.length > 0
         ? `WHERE ${whereConditions.join(' AND ')}`
         : '';
+
 
       // Fetch all matching records (no pagination for export)
       // const result = await request.query(`
