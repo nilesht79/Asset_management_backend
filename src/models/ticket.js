@@ -1224,6 +1224,45 @@ class TicketModel {
     }
   }
 
+
+  
+/**
+ * Get complete ticket statistics for the logged-in engineer
+ */
+static async getEngineerTicketStats(engineerId) {
+  try {
+    const pool = await connectDB();
+
+    const query = `
+      SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress,
+        SUM(CASE WHEN status = 'pending_closure' THEN 1 ELSE 0 END) AS pending_closure,
+        SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) AS closed
+      FROM TICKETS
+      WHERE assigned_to_engineer_id = @engineerId
+    `;
+
+    const result = await pool.request()
+      .input('engineerId', sql.UniqueIdentifier, engineerId)
+      .query(query);
+
+    const stats = result.recordset[0];
+
+    return {
+      total: Number(stats.total) || 0,
+      in_progress: Number(stats.in_progress) || 0,
+      pending_closure: Number(stats.pending_closure) || 0,
+      closed: Number(stats.closed) || 0
+    };
+
+  } catch (error) {
+    console.error('Error fetching engineer ticket stats:', error);
+    throw error;
+  }
+}
+
+
   /**
    * Engineer requests to close a ticket
    * @param {string} ticketId - Ticket ID
