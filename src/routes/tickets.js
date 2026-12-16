@@ -87,6 +87,21 @@ router.get(
   TicketController.getMyTickets
 );
 
+
+
+/**
+ * @route   GET /api/tickets/my-ticket-stats
+ * @desc    Get statistics for the logged-in engineer
+ * @access  Engineer
+ */
+router.get(
+  '/my-ticket-stats',
+  authenticateOAuth,
+  requireRole(['engineer']),
+  TicketController.getMyTicketStats
+);
+
+
 /**
  * @route   GET /api/tickets/my-created-tickets
  * @desc    Get tickets created by current user (employee view)
