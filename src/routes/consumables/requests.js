@@ -486,7 +486,18 @@ router.get('/',
         cc.name as category_name,
         a.asset_tag,
         a.serial_number as asset_serial,
-        p.name as asset_product_name,
+
+        -- Asset Make & Model
+        o.name AS asset_make,
+        p.model AS asset_model,
+
+        NULLIF(
+          LTRIM(RTRIM(
+            COALESCE(o.name, '') + ' ' + COALESCE(p.model, '')
+          )),
+          ''
+        ) AS asset_make_model,
+
         req.first_name + ' ' + req.last_name as requested_by_name,
         req.email as requested_by_email,
         req_loc.name as requester_location_name,
@@ -500,6 +511,7 @@ router.get('/',
       JOIN consumable_categories cc ON c.category_id = cc.id
       LEFT JOIN assets a ON cr.for_asset_id = a.id
       LEFT JOIN products p ON a.product_id = p.id
+      LEFT JOIN oems o ON p.oem_id = o.id
       JOIN USER_MASTER req ON cr.requested_by = req.user_id
       LEFT JOIN locations req_loc ON req.location_id = req_loc.id
       LEFT JOIN USER_MASTER app ON cr.approved_by = app.user_id
