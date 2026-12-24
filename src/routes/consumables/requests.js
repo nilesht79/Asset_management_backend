@@ -147,26 +147,35 @@ router.get('/export',
 
     const result = await request.query(`
       SELECT
-        cr.request_number,
-        c.name AS consumable_name,
-        c.sku AS consumable_sku,
-        cc.name AS category_name,
-        a.asset_tag,
-        a.serial_number AS asset_serial,
-        cr.quantity_requested,
-        cr.quantity_issued,
-        req.first_name + ' ' + req.last_name AS requested_by_name,
-        req.email AS requested_by_email,
-        req_loc.name AS requester_location_name,
-        creator.first_name + ' ' + creator.last_name AS created_by_name,
-        app.first_name + ' ' + app.last_name AS approved_by_name,
-        eng.first_name + ' ' + eng.last_name AS assigned_engineer_name,
-        cr.status,
-        cr.priority,
-        cr.created_at,
-        cr.approved_at,
-        cr.delivered_at,
-        cr.notes
+  cr.request_number,
+  c.name AS consumable_name,
+  c.sku AS consumable_sku,
+  cc.name AS category_name,
+  a.asset_tag,
+  a.serial_number AS asset_serial,
+
+  -- Asset Make & Model in one column
+  NULLIF(
+    LTRIM(RTRIM(
+      COALESCE(o.name, '') + ' ' + COALESCE(p.model, '')
+    )),
+    ''
+  ) AS asset_make_model,
+
+  cr.quantity_requested,
+  cr.quantity_issued,
+  req.first_name + ' ' + req.last_name AS requested_by_name,
+  req.email AS requested_by_email,
+  req_loc.name AS requester_location_name,
+  creator.first_name + ' ' + creator.last_name AS created_by_name,
+  app.first_name + ' ' + app.last_name AS approved_by_name,
+  eng.first_name + ' ' + eng.last_name AS assigned_engineer_name,
+  cr.status,
+  cr.priority,
+  cr.created_at,
+  cr.approved_at,
+  cr.delivered_at,
+  cr.notes
       FROM consumable_requests cr
       INNER JOIN consumables c
         ON cr.consumable_id = c.id
@@ -176,6 +185,13 @@ router.get('/export',
         ON cr.requested_by = req.user_id
       LEFT JOIN assets a
         ON cr.for_asset_id = a.id
+      
+      LEFT JOIN products p
+        ON a.product_id = p.id
+      
+      LEFT JOIN oems o
+        ON p.oem_id = o.id
+      
       LEFT JOIN locations req_loc
         ON req.location_id = req_loc.id
       LEFT JOIN USER_MASTER creator
