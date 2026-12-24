@@ -17,6 +17,264 @@ const router = express.Router();
 
 router.use(authenticateToken);
 
+
+// =====================================================
+// EXPORT ALL CONSUMABLE REQUESTS TO EXCEL
+// =====================================================
+
+router.get('/export',
+  asyncHandler(async (req, res) => {
+    const ExcelJS = require('exceljs');
+
+    const {
+      status,
+      requested_by,
+      for_asset_id,
+      consumable_id,
+      priority,
+      search
+    } = req.query;
+
+    const pool = await connectDB();
+    const userId = req.user.id;
+    const userRole = req.user.role;
+
+    let whereClause = '1=1';
+    const params = [];
+
+    // Role-based access
+    if (!['admin', 'superadmin', 'coordinator'].includes(userRole)) {
+      if (userRole === 'engineer') {
+        whereClause += `
+          AND (
+            cr.requested_by = @user_id
+            OR cr.created_by = @user_id
+            OR cr.assigned_engineer = @user_id
+          )
+        `;
+      } else {
+        whereClause += ' AND cr.requested_by = @user_id';
+      }
+
+      params.push({
+        name: 'user_id',
+        type: sql.UniqueIdentifier,
+        value: userId
+      });
+    } else if (requested_by) {
+      whereClause += ' AND cr.requested_by = @requested_by';
+
+      params.push({
+        name: 'requested_by',
+        type: sql.UniqueIdentifier,
+        value: requested_by
+      });
+    }
+
+    // Status filter
+    if (status === 'urgent_pending') {
+      whereClause += `
+        AND cr.priority = 'urgent'
+        AND cr.status IN ('pending', 'approved')
+      `;
+    } else if (status) {
+      whereClause += ' AND cr.status = @status';
+
+      params.push({
+        name: 'status',
+        type: sql.VarChar(30),
+        value: status
+      });
+    }
+
+    // Priority filter
+    if (priority) {
+      whereClause += ' AND cr.priority = @priority';
+
+      params.push({
+        name: 'priority',
+        type: sql.VarChar(20),
+        value: priority
+      });
+    }
+
+    // Asset filter
+    if (for_asset_id) {
+      whereClause += ' AND cr.for_asset_id = @for_asset_id';
+
+      params.push({
+        name: 'for_asset_id',
+        type: sql.UniqueIdentifier,
+        value: for_asset_id
+      });
+    }
+
+    // Consumable filter
+    if (consumable_id) {
+      whereClause += ' AND cr.consumable_id = @consumable_id';
+
+      params.push({
+        name: 'consumable_id',
+        type: sql.UniqueIdentifier,
+        value: consumable_id
+      });
+    }
+
+    // Search filter
+    if (search) {
+      whereClause += `
+        AND (
+          cr.request_number LIKE @search
+          OR c.name LIKE @search
+          OR req.first_name + ' ' + req.last_name LIKE @search
+          OR a.asset_tag LIKE @search
+        )
+      `;
+
+      params.push({
+        name: 'search',
+        type: sql.VarChar(100),
+        value: `%${search}%`
+      });
+    }
+
+    // Fetch all records without pagination
+    const request = pool.request();
+
+    params.forEach(p => {
+      request.input(p.name, p.type, p.value);
+    });
+
+    const result = await request.query(`
+      SELECT
+        cr.request_number,
+        c.name AS consumable_name,
+        c.sku AS consumable_sku,
+        cc.name AS category_name,
+        a.asset_tag,
+        a.serial_number AS asset_serial,
+        cr.quantity_requested,
+        cr.quantity_issued,
+        req.first_name + ' ' + req.last_name AS requested_by_name,
+        req.email AS requested_by_email,
+        req_loc.name AS requester_location_name,
+        creator.first_name + ' ' + creator.last_name AS created_by_name,
+        app.first_name + ' ' + app.last_name AS approved_by_name,
+        eng.first_name + ' ' + eng.last_name AS assigned_engineer_name,
+        cr.status,
+        cr.priority,
+        cr.created_at,
+        cr.approved_at,
+        cr.delivered_at,
+        cr.notes
+      FROM consumable_requests cr
+      INNER JOIN consumables c
+        ON cr.consumable_id = c.id
+      INNER JOIN consumable_categories cc
+        ON c.category_id = cc.id
+      INNER JOIN USER_MASTER req
+        ON cr.requested_by = req.user_id
+      LEFT JOIN assets a
+        ON cr.for_asset_id = a.id
+      LEFT JOIN locations req_loc
+        ON req.location_id = req_loc.id
+      LEFT JOIN USER_MASTER creator
+        ON cr.created_by = creator.user_id
+      LEFT JOIN USER_MASTER app
+        ON cr.approved_by = app.user_id
+      LEFT JOIN USER_MASTER eng
+        ON cr.assigned_engineer = eng.user_id
+      WHERE ${whereClause}
+      ORDER BY cr.created_at DESC, cr.request_number DESC
+    `);
+
+    // Create Excel workbook
+    const workbook = new ExcelJS.Workbook();
+
+    const worksheet = workbook.addWorksheet('Consumable Requests');
+
+    worksheet.columns = [
+      { header: 'Request Number', key: 'request_number', width: 25 },
+      { header: 'Consumable', key: 'consumable_name', width: 25 },
+      { header: 'SKU', key: 'consumable_sku', width: 18 },
+      { header: 'Category', key: 'category_name', width: 20 },
+      { header: 'Asset Code', key: 'asset_tag', width: 22 },
+      { header: 'Asset Serial Number', key: 'asset_serial', width: 22 },
+      { header: 'Quantity Requested', key: 'quantity_requested', width: 18 },
+      { header: 'Quantity Issued', key: 'quantity_issued', width: 18 },
+      { header: 'Requested For', key: 'requested_by_name', width: 25 },
+      { header: 'Requester Email', key: 'requested_by_email', width: 30 },
+      { header: 'Location', key: 'requester_location_name', width: 22 },
+      { header: 'Created By', key: 'created_by_name', width: 25 },
+      { header: 'Approved By', key: 'approved_by_name', width: 25 },
+      { header: 'Engineer', key: 'assigned_engineer_name', width: 25 },
+      { header: 'Status', key: 'status', width: 15 },
+      { header: 'Priority', key: 'priority', width: 15 },
+      { header: 'Created Date', key: 'created_at', width: 22 },
+      { header: 'Approved Date', key: 'approved_at', width: 22 },
+      { header: 'Delivered Date', key: 'delivered_at', width: 22 },
+      { header: 'Remarks', key: 'notes', width: 35 }
+    ];
+
+    // Header styling
+    const header = worksheet.getRow(1);
+
+    header.font = {
+      bold: true,
+      color: { argb: 'FFFFFFFF' }
+    };
+
+    header.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF4472C4' }
+    };
+
+    header.alignment = {
+      vertical: 'middle',
+      horizontal: 'center'
+    };
+
+    header.height = 25;
+
+    // Add all records
+    result.recordset.forEach(row => {
+      worksheet.addRow(row);
+    });
+
+    // Enable Excel filters
+    worksheet.autoFilter = {
+      from: 'A1',
+      to: 'T1'
+    };
+
+    // Freeze header
+    worksheet.views = [
+      { state: 'frozen', ySplit: 1 }
+    ];
+
+    // Date formatting
+    [17, 18, 19].forEach(columnNumber => {
+      worksheet.getColumn(columnNumber).numFmt = 'dd-mm-yyyy hh:mm AM/PM';
+    });
+
+    // Download Excel file
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename=Consumable_Requests_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
+
+    await workbook.xlsx.write(res);
+    res.end();
+  })
+);
+
+
 /**
  * Generate request number: CR-YYYYMMDD-XXXX
  */
