@@ -4422,28 +4422,70 @@ if (
 }
 
     // Validate component hierarchy changes
-    if (asset_type !== undefined) {
-      // Prevent changing asset_type if asset has children installed
-      if (existingAsset.children_count > 0 && asset_type !== 'parent') {
-        return sendError(res, 'Cannot change asset type - this asset has installed components. Remove all components first.', 400);
-      }
+    // if (asset_type !== undefined) {
+    //   // Prevent changing asset_type if asset has children installed
+    //   if (existingAsset.children_count > 0 && asset_type !== 'parent') {
+    //     return sendError(res, 'Cannot change asset type - this asset has installed components. Remove all components first.', 400);
+    //   }
 
-      // Validate component-specific rules
-      if (asset_type === 'component') {
-        // Note: parent_asset_id is optional - components can be spare/stock without a parent
-        // Parent is only required when installing the component
-        if (assigned_to !== undefined && assigned_to !== null) {
-          return sendError(res, 'Components cannot be assigned to users', 400);
-        }
-      }
+    //   // Validate component-specific rules
+    //   if (asset_type === 'component') {
+    //     // Note: parent_asset_id is optional - components can be spare/stock without a parent
+    //     // Parent is only required when installing the component
+    //     if (assigned_to !== undefined && assigned_to !== null) {
+    //       return sendError(res, 'Components cannot be assigned to users', 400);
+    //     }
+    //   }
 
-      // Validate non-component cannot have parent
-      if (asset_type !== 'component') {
-        if (parent_asset_id !== undefined && parent_asset_id !== null) {
-          return sendError(res, 'Only components can have a parent asset', 400);
-        }
-      }
+    //   // Validate non-component cannot have parent
+    //   if (asset_type !== 'component') {
+    //     if (parent_asset_id !== undefined && parent_asset_id !== null) {
+    //       return sendError(res, 'Only components can have a parent asset', 400);
+    //     }
+    //   }
+    // }
+
+
+    // Validate component hierarchy changes
+if (asset_type !== undefined) {
+
+  // Prevent ONLY actual asset type changes
+  // when installed components exist.
+  if (
+    existingAsset.children_count > 0 &&
+    asset_type !== existingAsset.asset_type
+  ) {
+    return sendError(
+      res,
+      'Cannot change asset type - this asset has installed components.',
+      400
+    );
+  }
+
+  // Validate component-specific rules
+  if (asset_type === 'component') {
+    if (assigned_to !== undefined && assigned_to !== null) {
+      return sendError(
+        res,
+        'Components cannot be assigned to users',
+        400
+      );
     }
+  }
+
+  // Validate non-component cannot have parent
+  if (
+    asset_type !== 'component' &&
+    parent_asset_id !== undefined &&
+    parent_asset_id !== null
+  ) {
+    return sendError(
+      res,
+      'Only components can have a parent asset',
+      400
+    );
+  }
+}
 
     // Validate parent_asset_id change if asset is already a component
     if (parent_asset_id !== undefined && existingAsset.asset_type === 'component') {
