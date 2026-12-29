@@ -243,56 +243,129 @@ const ticketData = {
       // UPDATE TICKET LOCATION FROM SELECTED ASSET
       // ============================================
 
-      if (linkedAssetIds.length > 0) {
-        const pool = await connectDB();
+      // if (linkedAssetIds.length > 0) {
+      //   const pool = await connectDB();
 
-        // Get location directly from the selected asset
-        const assetLocationResult = await pool.request()
-          .input(
-            'assetId',
+      //   // Get location directly from the selected asset
+      //   const assetLocationResult = await pool.request()
+      //     .input(
+      //       'assetId',
+      //       sql.UniqueIdentifier,
+      //       linkedAssetIds[0]
+      //     )
+      //     .query(`
+      //       SELECT location_id
+      //       FROM assets
+      //       WHERE id = @assetId
+      //     `);
+
+      //   if (assetLocationResult.recordset.length > 0) {
+      //     const assetLocationId =
+      //       assetLocationResult.recordset[0].location_id;
+
+      //     if (assetLocationId) {
+      //       await pool.request()
+      //         .input(
+      //           'ticketId',
+      //           sql.UniqueIdentifier,
+      //           ticket.ticket_id
+      //         )
+      //         .input(
+      //           'locationId',
+      //           sql.UniqueIdentifier,
+      //           assetLocationId
+      //         )
+      //         .query(`
+      //           UPDATE tickets
+      //           SET location_id = @locationId,
+      //               updated_at = GETUTCDATE()
+      //           WHERE ticket_id = @ticketId
+      //         `);
+
+      //       console.log(
+      //         'Ticket location updated from selected asset:',
+      //         assetLocationId
+      //       );
+      //     } else {
+      //       console.log(
+      //         'Selected asset does not have a location assigned.'
+      //       );
+      //     }
+      //   }
+      // }
+
+
+      
+// ============================================
+// UPDATE TICKET LOCATION FROM SELECTED ASSET
+// Supports Hardware and Software categories
+// ============================================
+
+const pool = await connectDB();
+
+try {
+    // Get location from the actual asset linked to this ticket.
+    // For Software tickets, the underlying computer asset
+    // is already linked through asset_software_installations.
+
+    const assetLocationResult = await pool.request()
+        .input(
+            'ticketId',
             sql.UniqueIdentifier,
-            linkedAssetIds[0]
-          )
-          .query(`
-            SELECT location_id
-            FROM assets
-            WHERE id = @assetId
-          `);
+            ticket.ticket_id
+        )
+        .query(`
+            SELECT TOP 1
+                a.location_id
+            FROM ticket_assets ta
+            INNER JOIN assets a
+                ON ta.asset_id = a.id
+            WHERE ta.ticket_id = @ticketId
+              AND a.location_id IS NOT NULL
+        `);
 
-        if (assetLocationResult.recordset.length > 0) {
-          const assetLocationId =
+    if (assetLocationResult.recordset.length > 0) {
+
+        const assetLocationId =
             assetLocationResult.recordset[0].location_id;
 
-          if (assetLocationId) {
-            await pool.request()
-              .input(
+        await pool.request()
+            .input(
                 'ticketId',
                 sql.UniqueIdentifier,
                 ticket.ticket_id
-              )
-              .input(
+            )
+            .input(
                 'locationId',
                 sql.UniqueIdentifier,
                 assetLocationId
-              )
-              .query(`
+            )
+            .query(`
                 UPDATE tickets
                 SET location_id = @locationId,
                     updated_at = GETUTCDATE()
                 WHERE ticket_id = @ticketId
-              `);
+            `);
 
-            console.log(
-              'Ticket location updated from selected asset:',
-              assetLocationId
-            );
-          } else {
-            console.log(
-              'Selected asset does not have a location assigned.'
-            );
-          }
-        }
-      }
+        console.log(
+            `[TICKET LOCATION] Updated from linked asset: ${assetLocationId}`
+        );
+
+    } else {
+
+        console.log(
+            '[TICKET LOCATION] No linked asset location found. Keeping employee location.'
+        );
+    }
+
+} catch (locationError) {
+
+    console.error(
+        '[TICKET LOCATION] Failed to update ticket location:',
+        locationError.message
+    );
+}
+
 
       // Fetch ticket details AFTER updating its location
       const fullTicket = await TicketModel.getTicketById(
