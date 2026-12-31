@@ -15,10 +15,7 @@ const smsService = require('../services/smsService');
 const ServiceReportModel = require('../models/serviceReport');
 const { connectDB, sql } = require('../config/database');
 
-class TicketController {
 
-  // Format SQL datetime values consistently in UTC.
-// Expected: 31/12/2026, 09:48:54 AM (UTC)
 const formatTicketDateUTC = (value) => {
     if (!value) return '';
 
@@ -59,6 +56,12 @@ const formatTicketDateUTC = (value) => {
            `${get('hour')}:${get('minute')}:${get('second')} ` +
            `${get('dayPeriod').toUpperCase()} (UTC)`;
 };
+
+class TicketController {
+
+  // Format SQL datetime values consistently in UTC.
+// Expected: 31/12/2026, 09:48:54 AM (UTC)
+
   /**
    * Create new ticket (Coordinator creates on behalf of employee, employee creates own, or for guest)
    * POST /api/tickets
