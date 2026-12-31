@@ -16,6 +16,49 @@ const ServiceReportModel = require('../models/serviceReport');
 const { connectDB, sql } = require('../config/database');
 
 class TicketController {
+
+  // Format SQL datetime values consistently in UTC.
+// Expected: 31/12/2026, 09:48:54 AM (UTC)
+const formatTicketDateUTC = (value) => {
+    if (!value) return '';
+
+    let date;
+
+    if (value instanceof Date) {
+        date = value;
+    } else {
+        const dateString = String(value).trim();
+
+        // SQL datetime without timezone is treated as UTC.
+        const hasTimezone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(dateString);
+
+        date = new Date(
+            hasTimezone
+                ? dateString
+                : dateString.replace(' ', 'T') + 'Z'
+        );
+    }
+
+    if (Number.isNaN(date.getTime())) return '';
+
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'UTC',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+    }).formatToParts(date);
+
+    const get = (type) =>
+        parts.find(part => part.type === type)?.value || '';
+
+    return `${get('day')}/${get('month')}/${get('year')}, ` +
+           `${get('hour')}:${get('minute')}:${get('second')} ` +
+           `${get('dayPeriod').toUpperCase()} (UTC)`;
+};
   /**
    * Create new ticket (Coordinator creates on behalf of employee, employee creates own, or for guest)
    * POST /api/tickets
@@ -2367,11 +2410,16 @@ Helpdesk
           engineer_email: ticket.engineer_email || '',
           department_name: ticket.department_name || '',
           location_name: ticket.location_name || '',
-          created_at: ticket.created_at ? new Date(ticket.created_at).toLocaleString() : '',
-          updated_at: ticket.updated_at ? new Date(ticket.updated_at).toLocaleString() : '',
-          resolved_at: ticket.resolved_at ? new Date(ticket.resolved_at).toLocaleString() : '',
-          closed_at: ticket.closed_at ? new Date(ticket.closed_at).toLocaleString() : '',
-          due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleString() : '',
+          // created_at: ticket.created_at ? new Date(ticket.created_at).toLocaleString() : '',
+          // updated_at: ticket.updated_at ? new Date(ticket.updated_at).toLocaleString() : '',
+          // resolved_at: ticket.resolved_at ? new Date(ticket.resolved_at).toLocaleString() : '',
+          // closed_at: ticket.closed_at ? new Date(ticket.closed_at).toLocaleString() : '',
+          // due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleString() : '',
+          created_at: formatTicketDateUTC(ticket.created_at),
+          updated_at: formatTicketDateUTC(ticket.updated_at),
+          resolved_at: formatTicketDateUTC(ticket.resolved_at),
+          closed_at: formatTicketDateUTC(ticket.closed_at),
+          due_date: formatTicketDateUTC(ticket.due_date),
           resolution_notes: ticket.resolution_notes || ''
         });
       });
