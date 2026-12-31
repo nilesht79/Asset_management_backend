@@ -349,20 +349,42 @@ static async getRecentMovements(options = {}) {
     }
 
     // Search by serial number OR employee name (From / To)
-    if (search && search.trim()) {
-      whereConditions.push(`
-        (
-          a.serial_number LIKE @search
-          OR am.previous_user_name LIKE @search
-          OR am.assigned_to_name LIKE @search
-        )
-      `);
+    // if (search && search.trim()) {
+    //   whereConditions.push(`
+    //     (
+    //       a.serial_number LIKE @search
+    //       OR am.previous_user_name LIKE @search
+    //       OR am.assigned_to_name LIKE @search
+    //     )
+    //   `);
 
-      const searchValue = `%${search.trim()}%`;
+    //   const searchValue = `%${search.trim()}%`;
 
-      countRequest.input('search', searchValue);
-      dataRequest.input('search', searchValue);
-    }
+    //   countRequest.input('search', searchValue);
+    //   dataRequest.input('search', searchValue);
+    // }
+
+    // Search by serial number, employee name and employee ID
+if (search && search.trim()) {
+  const searchValue = `%${search.trim()}%`;
+
+  whereConditions.push(`
+    (
+      a.serial_number LIKE @search
+
+      OR am.previous_user_name LIKE @search
+      OR previousUser.first_name + ' ' + previousUser.last_name LIKE @search
+      OR previousUser.employee_id LIKE @search
+
+      OR am.assigned_to_name LIKE @search
+      OR assignedUser.first_name + ' ' + assignedUser.last_name LIKE @search
+      OR assignedUser.employee_id LIKE @search
+    )
+  `);
+
+  countRequest.input('search', searchValue);
+  dataRequest.input('search', searchValue);
+}
 
     if (movementType) {
       whereConditions.push('am.movement_type = @movementType');
@@ -399,13 +421,25 @@ static async getRecentMovements(options = {}) {
       : '';
 
     // Get total matching records
+    // const countResult = await countRequest.query(`
+    //   SELECT COUNT(*) AS total
+    //   FROM ASSET_MOVEMENTS am
+    //   LEFT JOIN ASSETS a
+    //     ON am.asset_id = a.id
+    //   ${whereClause}
+    // `);
+
     const countResult = await countRequest.query(`
-      SELECT COUNT(*) AS total
-      FROM ASSET_MOVEMENTS am
-      LEFT JOIN ASSETS a
-        ON am.asset_id = a.id
-      ${whereClause}
-    `);
+  SELECT COUNT(*) AS total
+  FROM ASSET_MOVEMENTS am
+  LEFT JOIN ASSETS a
+    ON am.asset_id = a.id
+  LEFT JOIN USER_MASTER previousUser
+    ON am.previous_user_id = previousUser.user_id
+  LEFT JOIN USER_MASTER assignedUser
+    ON am.assigned_to = assignedUser.user_id
+  ${whereClause}
+`);
 
     const totalCount = countResult.recordset[0].total;
 
@@ -413,41 +447,80 @@ static async getRecentMovements(options = {}) {
     dataRequest.input('limit', limit);
     dataRequest.input('offset', offset);
 
+    // const dataResult = await dataRequest.query(`
+    //   SELECT
+    //     am.id,
+    //     am.asset_id,
+    //     am.asset_tag,
+    //     a.serial_number,
+    //     c.name AS subcategory_name,
+    //     am.assigned_to,
+    //     am.assigned_to_name,
+    //     am.location_id,
+    //     am.location_name,
+    //     am.movement_type,
+    //     am.status,
+    //     am.previous_user_id,
+    //     am.previous_user_name,
+    //     am.previous_location_id,
+    //     am.previous_location_name,
+    //     am.movement_date,
+    //     am.reason,
+    //     am.notes,
+    //     am.performed_by,
+    //     am.performed_by_name,
+    //     am.created_at
+    //   FROM ASSET_MOVEMENTS am
+    //   LEFT JOIN ASSETS a
+    //     ON am.asset_id = a.id
+    //   LEFT JOIN PRODUCTS p
+    //     ON a.product_id = p.id
+    //   LEFT JOIN CATEGORIES c
+    //     ON p.subcategory_id = c.id
+    //   ${whereClause}
+    //   ORDER BY am.movement_date DESC
+    //   OFFSET @offset ROWS
+    //   FETCH NEXT @limit ROWS ONLY
+    // `);
     const dataResult = await dataRequest.query(`
-      SELECT
-        am.id,
-        am.asset_id,
-        am.asset_tag,
-        a.serial_number,
-        c.name AS subcategory_name,
-        am.assigned_to,
-        am.assigned_to_name,
-        am.location_id,
-        am.location_name,
-        am.movement_type,
-        am.status,
-        am.previous_user_id,
-        am.previous_user_name,
-        am.previous_location_id,
-        am.previous_location_name,
-        am.movement_date,
-        am.reason,
-        am.notes,
-        am.performed_by,
-        am.performed_by_name,
-        am.created_at
-      FROM ASSET_MOVEMENTS am
-      LEFT JOIN ASSETS a
-        ON am.asset_id = a.id
-      LEFT JOIN PRODUCTS p
-        ON a.product_id = p.id
-      LEFT JOIN CATEGORIES c
-        ON p.subcategory_id = c.id
-      ${whereClause}
-      ORDER BY am.movement_date DESC
-      OFFSET @offset ROWS
-      FETCH NEXT @limit ROWS ONLY
-    `);
+  SELECT
+    am.id,
+    am.asset_id,
+    am.asset_tag,
+    a.serial_number,
+    c.name AS subcategory_name,
+    am.assigned_to,
+    am.assigned_to_name,
+    am.location_id,
+    am.location_name,
+    am.movement_type,
+    am.status,
+    am.previous_user_id,
+    am.previous_user_name,
+    am.previous_location_id,
+    am.previous_location_name,
+    am.movement_date,
+    am.reason,
+    am.notes,
+    am.performed_by,
+    am.performed_by_name,
+    am.created_at
+  FROM ASSET_MOVEMENTS am
+  LEFT JOIN ASSETS a
+    ON am.asset_id = a.id
+  LEFT JOIN PRODUCTS p
+    ON a.product_id = p.id
+  LEFT JOIN CATEGORIES c
+    ON p.subcategory_id = c.id
+  LEFT JOIN USER_MASTER previousUser
+    ON am.previous_user_id = previousUser.user_id
+  LEFT JOIN USER_MASTER assignedUser
+    ON am.assigned_to = assignedUser.user_id
+  ${whereClause}
+  ORDER BY am.movement_date DESC
+  OFFSET @offset ROWS
+  FETCH NEXT @limit ROWS ONLY
+`);
 
     return {
       data: dataResult.recordset,
@@ -808,17 +881,36 @@ static async getRecentMovements(options = {}) {
       }
       
       // Search by serial number OR employee name
-      if (search && search.trim()) {
-        whereConditions.push(`
-          (
-            a.serial_number LIKE @search
-            OR am.previous_user_name LIKE @search
-            OR am.assigned_to_name LIKE @search
-          )
-        `);
+      // if (search && search.trim()) {
+      //   whereConditions.push(`
+      //     (
+      //       a.serial_number LIKE @search
+      //       OR am.previous_user_name LIKE @search
+      //       OR am.assigned_to_name LIKE @search
+      //     )
+      //   `);
       
-        request.input('search', `%${search.trim()}%`);
-      }
+      //   request.input('search', `%${search.trim()}%`);
+      // }
+
+      // Search by serial number, employee name and employee ID
+if (search && search.trim()) {
+  whereConditions.push(`
+    (
+      a.serial_number LIKE @search
+
+      OR am.previous_user_name LIKE @search
+      OR previousUser.first_name + ' ' + previousUser.last_name LIKE @search
+      OR previousUser.employee_id LIKE @search
+
+      OR am.assigned_to_name LIKE @search
+      OR assignedUser.first_name + ' ' + assignedUser.last_name LIKE @search
+      OR assignedUser.employee_id LIKE @search
+    )
+  `);
+
+  request.input('search', `%${search.trim()}%`);
+}
       
       if (movementType) {
         whereConditions.push('am.movement_type = @movementType');
@@ -895,6 +987,12 @@ static async getRecentMovements(options = {}) {
         
         LEFT JOIN CATEGORIES c
             ON p.subcategory_id = c.id
+        
+        LEFT JOIN USER_MASTER previousUser
+            ON am.previous_user_id = previousUser.user_id
+        
+        LEFT JOIN USER_MASTER assignedUser
+            ON am.assigned_to = assignedUser.user_id
         
         ${whereClause}
         
