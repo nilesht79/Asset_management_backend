@@ -27,6 +27,9 @@ router.get('/parts-consumption', ServiceReportController.getPartsConsumptionRepo
 // GET /api/service-reports/detailed
 router.get('/detailed', ServiceReportController.getDetailedReports);
 
+// Export service reports to Excel
+router.get('/export/excel', ServiceReportController.exportToExcel);
+
 // Generate bulk PDF for multiple reports
 // POST /api/service-reports/pdf/bulk
 router.post('/pdf/bulk', ServiceReportController.generateBulkPDF);
