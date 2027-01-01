@@ -773,6 +773,24 @@ class ServiceReportModel {
     }
   }
 
+
+  /**
+ * Get all filtered service reports for Excel export
+ */
+static async getServiceReportsForExcel(filters = {}) {
+  try {
+    const result = await this.getServiceReportsDetailed(filters, {
+      page: 1,
+      limit: 100000
+    });
+
+    return result.reports || [];
+  } catch (error) {
+    console.error('Error fetching service reports for Excel:', error);
+    throw error;
+  }
+}
+
   /**
    * Get service report with full details for PDF generation
    */
