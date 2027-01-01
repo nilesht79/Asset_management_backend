@@ -3,9 +3,20 @@
  * Handles HTTP requests for service reports (repair/replace)
  */
 
+// const ServiceReportModel = require('../models/serviceReport');
+// const ServiceReportPDF = require('../utils/serviceReportPDF');
+// const { sendSuccess, sendError, sendCreated, sendNotFound } = require('../utils/response');
+
 const ServiceReportModel = require('../models/serviceReport');
 const ServiceReportPDF = require('../utils/serviceReportPDF');
-const { sendSuccess, sendError, sendCreated, sendNotFound } = require('../utils/response');
+const ExcelJS = require('exceljs');
+
+const {
+  sendSuccess,
+  sendError,
+  sendCreated,
+  sendNotFound
+} = require('../utils/response');
 
 class ServiceReportController {
   /**
@@ -262,6 +273,204 @@ class ServiceReportController {
       return sendError(res, error.message || 'Failed to fetch detailed service reports', 500);
     }
   }
+
+
+
+  /**
+ * Export filtered service reports to Excel
+ * GET /api/service-reports/export/excel
+ */
+static async exportToExcel(req, res) {
+  try {
+    const {
+      date_from,
+      date_to,
+      service_type,
+      engineer_id,
+      location_id,
+      department_id,
+      search
+    } = req.query;
+
+    // Prepare filters
+    const filters = {};
+
+    if (date_from) filters.date_from = date_from;
+    if (date_to) filters.date_to = date_to;
+    if (service_type) filters.service_type = service_type;
+    if (engineer_id) filters.engineer_id = engineer_id;
+    if (location_id) filters.location_id = location_id;
+    if (department_id) filters.department_id = department_id;
+    if (search) filters.search = search;
+
+    // Fetch all matching reports
+    const reports =
+      await ServiceReportModel.getServiceReportsForExcel(filters);
+
+    if (!reports || reports.length === 0) {
+      return sendNotFound(res, 'No service reports found for export');
+    }
+
+    const workbook = new ExcelJS.Workbook();
+
+    workbook.creator = 'PolePlus ITSM';
+    workbook.created = new Date();
+
+    const worksheet = workbook.addWorksheet('Service Reports');
+
+    // Excel columns
+    worksheet.columns = [
+      { header: 'Report #', key: 'report_number', width: 20 },
+      { header: 'Date', key: 'created_at', width: 18 },
+      { header: 'Type', key: 'service_type', width: 16 },
+      { header: 'Ticket', key: 'ticket_number', width: 20 },
+      { header: 'Ticket Title', key: 'ticket_title', width: 35 },
+      { header: 'Asset', key: 'asset_product_name', width: 25 },
+      { header: 'Asset Tag', key: 'asset_tag', width: 20 },
+      { header: 'Serial Number', key: 'asset_serial', width: 22 },
+      { header: 'Engineer', key: 'engineer_name', width: 25 },
+      { header: 'Location', key: 'location_name', width: 25 },
+      { header: 'Building', key: 'location_building', width: 20 },
+      { header: 'Department', key: 'department_name', width: 25 },
+      { header: 'Parts Count', key: 'parts_count', width: 15 },
+      { header: 'Parts Cost', key: 'total_parts_cost', width: 18 },
+      { header: 'Labor Cost', key: 'labor_cost', width: 18 },
+      { header: 'Total Cost', key: 'total_cost', width: 18 },
+      { header: 'Diagnosis', key: 'diagnosis', width: 40 },
+      { header: 'Work Performed', key: 'work_performed', width: 40 },
+      { header: 'Condition Before', key: 'condition_before', width: 20 },
+      { header: 'Condition After', key: 'condition_after', width: 20 },
+      { header: 'Engineer Notes', key: 'engineer_notes', width: 40 }
+    ];
+
+    // Add report data
+    reports.forEach(report => {
+      worksheet.addRow({
+        report_number: report.report_number,
+
+        created_at: report.created_at
+          ? new Date(report.created_at).toLocaleDateString('en-GB')
+          : '',
+
+        service_type:
+          report.service_type === 'repair'
+            ? 'Repair'
+            : report.service_type === 'replace'
+              ? 'Replacement'
+              : report.service_type || '',
+
+        ticket_number: report.ticket_number || '',
+        ticket_title: report.ticket_title || '',
+        asset_product_name: report.asset_product_name || '',
+        asset_tag: report.asset_tag || '',
+        asset_serial: report.asset_serial || '',
+        engineer_name: report.engineer_name || '',
+        location_name: report.location_name || '',
+        location_building: report.location_building || '',
+        department_name: report.department_name || '',
+
+        parts_count: Number(report.parts_count || 0),
+        total_parts_cost: Number(report.total_parts_cost || 0),
+        labor_cost: Number(report.labor_cost || 0),
+        total_cost: Number(report.total_cost || 0),
+
+        diagnosis: report.diagnosis || '',
+        work_performed: report.work_performed || '',
+        condition_before: report.condition_before || '',
+        condition_after: report.condition_after || '',
+        engineer_notes: report.engineer_notes || ''
+      });
+    });
+
+    // Header styling
+    const headerRow = worksheet.getRow(1);
+
+    headerRow.font = {
+      bold: true,
+      color: { argb: 'FFFFFFFF' },
+      size: 11
+    };
+
+    headerRow.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF1F4788' }
+    };
+
+    headerRow.alignment = {
+      vertical: 'middle',
+      horizontal: 'center'
+    };
+
+    headerRow.height = 25;
+
+    // Currency formatting
+    ['N', 'O', 'P'].forEach(column => {
+      worksheet.getColumn(column).numFmt = '₹#,##0.00';
+    });
+
+    // Enable filters
+    worksheet.autoFilter = {
+      from: 'A1',
+      to: 'U1'
+    };
+
+    // Freeze header
+    worksheet.views = [
+      {
+        state: 'frozen',
+        xSplit: 0,
+        ySplit: 1
+      }
+    ];
+
+    // Add borders
+    worksheet.eachRow(row => {
+      row.eachCell(cell => {
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFD0D0D0' } },
+          left: { style: 'thin', color: { argb: 'FFD0D0D0' } },
+          bottom: { style: 'thin', color: { argb: 'FFD0D0D0' } },
+          right: { style: 'thin', color: { argb: 'FFD0D0D0' } }
+        };
+
+        cell.alignment = {
+          vertical: 'middle',
+          wrapText: true
+        };
+      });
+    });
+
+    // Generate Excel buffer
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    const filename =
+      `Service_Reports_${new Date().toISOString().split('T')[0]}.xlsx`;
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${filename}"`
+    );
+
+    res.setHeader('Content-Length', buffer.length);
+
+    return res.send(buffer);
+
+  } catch (error) {
+    console.error('Service reports Excel export error:', error);
+
+    return sendError(
+      res,
+      error.message || 'Failed to export service reports',
+      500
+    );
+  }
+}
 
   /**
    * Generate PDF for a single service report
